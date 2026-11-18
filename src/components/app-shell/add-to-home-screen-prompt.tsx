@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Share, Plus, X, Download } from "lucide-react";
 
 const STORAGE_KEY = "fc_add_home_dismissed_v1";
@@ -33,6 +34,8 @@ function registerMinimalServiceWorker() {
 }
 
 export function AddToHomeScreenPrompt() {
+  const pathname = usePathname();
+  const onBoardCall = Boolean(pathname?.startsWith("/besprechung"));
   const [open, setOpen] = useState(false);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -40,6 +43,7 @@ export function AddToHomeScreenPrompt() {
 
   useEffect(() => {
     registerMinimalServiceWorker();
+    if (onBoardCall) return;
 
     try {
       if (isStandaloneDisplay()) return;
@@ -60,7 +64,7 @@ export function AddToHomeScreenPrompt() {
     } catch {
       // ignore
     }
-  }, []);
+  }, [onBoardCall]);
 
   function dismiss() {
     try {
@@ -86,7 +90,7 @@ export function AddToHomeScreenPrompt() {
     }
   }
 
-  if (!open) return null;
+  if (onBoardCall || !open) return null;
 
   const canOneTap = Boolean(deferred) && !ios;
 

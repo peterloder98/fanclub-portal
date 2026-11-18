@@ -119,7 +119,13 @@ export function EngagementNudgeHost() {
       }
       if (!items.length) return;
       if (sessionShownRef.current >= MAX_PER_SESSION) return;
-      if (pathname?.startsWith("/login") || pathname?.startsWith("/setup")) return;
+      if (
+        pathname?.startsWith("/login") ||
+        pathname?.startsWith("/setup") ||
+        pathname?.startsWith("/besprechung")
+      ) {
+        return;
+      }
 
       // Gelegentlich gar keinen weiteren Hinweis in dieser Session
       if (!isFirst && Math.random() < 0.35) return;
@@ -292,7 +298,7 @@ export function EngagementNudgeHost() {
     [],
   );
 
-  if (!current) return null;
+  if (!current || pathname?.startsWith("/besprechung")) return null;
 
   const Icon = iconFor(current.kind);
 

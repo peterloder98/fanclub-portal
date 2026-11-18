@@ -82,15 +82,15 @@ export function BoardMeetingAgenda({
 
   return (
     <section className="flex min-w-0 w-full flex-col rounded-2xl border border-fc-navy/15 bg-white shadow-sm">
-      <header className="shrink-0 rounded-t-2xl border-b border-fc-navy/10 bg-gradient-to-r from-fc-navy to-fc-blue px-4 py-3 text-white">
+      <header className="shrink-0 rounded-t-2xl border-b border-fc-navy/10 bg-gradient-to-r from-fc-navy to-fc-blue px-4 py-2.5 text-white lg:py-3">
         <p className="text-sm font-semibold">Agenda</p>
-        <p className="mt-0.5 text-[11px] leading-snug text-white/85">
+        <p className="mt-0.5 hidden text-[11px] leading-snug text-white/85 lg:block">
           {canEdit
             ? "Punkte eintragen und bearbeiten. Abhaken geht während des Calls."
             : "Ab 5 Minuten vor Start könnt ihr Punkte ergänzen. Abhaken geht während des Calls."}
         </p>
       </header>
-      <div className="grid gap-3 p-4">
+      <div className="grid gap-2 p-3 lg:gap-3 lg:p-4">
         {canEdit ? (
           <form
             onSubmit={(e) => {
@@ -98,7 +98,7 @@ export function BoardMeetingAgenda({
               if (!draft.trim()) return;
               postAgenda({ action: "upsert", text: draft.trim() });
             }}
-            className="flex flex-col gap-2 sm:flex-row sm:items-stretch"
+            className="flex flex-row items-stretch gap-2"
           >
             <input
               value={draft}
@@ -109,11 +109,11 @@ export function BoardMeetingAgenda({
             <button
               type="submit"
               disabled={pending || !draft.trim()}
-              className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-xl bg-fc-navy px-3 text-sm font-semibold text-white hover:bg-fc-blue disabled:opacity-60 sm:w-10 sm:px-0"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fc-navy text-sm font-semibold text-white hover:bg-fc-blue disabled:opacity-60"
               aria-label="Hinzufügen"
             >
               <Plus className="h-4 w-4" />
-              <span className="sm:hidden">Hinzufügen</span>
+              <span className="sr-only">Hinzufügen</span>
             </button>
           </form>
         ) : (

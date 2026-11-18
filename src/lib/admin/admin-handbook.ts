@@ -27,7 +27,7 @@ export type AdminHandbookChapter = {
   sections: AdminHandbookSection[];
 };
 
-export const ADMIN_HANDBOOK_UPDATED = "2026-11-11";
+export const ADMIN_HANDBOOK_UPDATED = "2026-11-18";
 
 export const ADMIN_HANDBOOK_INTRO =
   "Diese Hilfe erklärt Schritt für Schritt, was ihr als Vorstand in der Fanclub-App erledigen könnt. Oben findet ihr das Inhaltsverzeichnis nach Themen — tippt einen Punkt an, um dorthin zu springen.";
@@ -730,6 +730,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
               "„Anlegen & einladen“: Vorstände bekommen den Raum-Link (Login nötig), Anni und Extra-Gäste je einen eigenen Gast-Link ohne Login. Bei einem bestehenden Termin unter „Gäste“ weitere Personen nachladen oder den Link neu senden (der alte Link gilt dann nicht mehr).",
               "Wenn ein Gast-Link nicht funktioniert: den Vorstand um einen neuen Link bitten. Der Link bleibt bis zum Ende der Besprechung gültig — auch mehrfach und auf anderen Geräten.",
               "Video startet 5 Minuten vor Beginn. Als Orientierung sind ca. 1 Stunde geplant — der Call endet danach nicht automatisch. Über den Videos seht ihr die Restzeit der geplanten Dauer; abgelaufen bedeutet nur Hinweis, nicht Abbruch. Vor dem Beitritt: Anzeigename prüfen, Kamera und Mikrofon an/aus stellen, dann „Jetzt beitreten“ (gleiches für Vorstände in der App und Gäste per Link). Anni sitzt immer vorne; die anderen Plätze bleiben fest, auch wenn jemand später kommt oder kurz weg ist.",
+              "Vom Handy später dazukommen: denselben Link aus der Vorstands-Mail öffnen. Das ist der Link in die App, deshalb einmal anmelden — kein Gast-Link ohne Login. Kamera und Mikrofon freigeben, dann „Jetzt beitreten“. Auf dem Handy liegt die Agenda als kurze Leiste unter dem Bild; alle Kameras bleiben sichtbar. Wer am Computer noch verbunden ist und dann am Handy beitritt, wird am Computer getrennt und erscheint nur einmal.",
               "Während des Calls: Agenda-Punkte abhaken, Kamera/Mikro an/aus, Name unten am Video änderbar, ein Bildschirm teilen gleichzeitig. Beendet wird die Besprechung nur manuell über „Besprechung beenden“ (Vorstand).",
               "Erinnerung: 1 Tag vorher E-Mail an die eingeladenen Vorstände.",
             ],

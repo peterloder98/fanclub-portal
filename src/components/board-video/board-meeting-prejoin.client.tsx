@@ -68,9 +68,9 @@ export function BoardMeetingPrejoin({
   }, [camOn, micOn]);
 
   return (
-    <div className="rounded-2xl border border-fc-navy/10 bg-white p-3 shadow-sm sm:p-4">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] sm:items-center">
-        <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-900">
+    <div className="rounded-2xl border border-fc-navy/10 bg-white p-2 shadow-sm sm:p-3 lg:p-4">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] sm:items-center lg:gap-4">
+        <div className="relative aspect-video max-h-24 w-full overflow-hidden rounded-xl bg-slate-900 sm:max-h-28 lg:max-h-none">
           <video
             ref={videoRef}
             className={cn(
@@ -119,7 +119,7 @@ export function BoardMeetingPrejoin({
         <div className="grid gap-3">
           <div>
             <h2 className="text-base font-semibold text-fc-navy">Bereit zum Beitreten?</h2>
-            <p className="mt-1 text-sm text-slate-600">
+            <p className="mt-1 hidden text-sm text-slate-600 lg:block">
               Name prüfen, Kamera und Mikrofon einstellen — dann dem Call beitreten.
             </p>
           </div>

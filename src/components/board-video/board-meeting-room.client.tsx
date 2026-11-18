@@ -155,11 +155,11 @@ export function BoardMeetingRoom({
   }
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-[90rem] min-w-0 flex-1 flex-col gap-3 overflow-hidden px-3 py-2 sm:px-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:grid-rows-1 lg:gap-5 lg:px-5 xl:px-6">
+    <div className="mx-auto flex min-h-0 w-full max-w-[90rem] min-w-0 flex-1 flex-col gap-2 overflow-hidden px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] sm:px-4 sm:pt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,22rem)] lg:grid-rows-1 lg:gap-5 lg:px-5 lg:py-2 lg:pb-2 xl:px-6">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {videoOpen ? (
           videoCreds ? (
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-fc-navy/10 bg-white p-3 shadow-sm sm:p-4">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-fc-navy/10 bg-white p-2 shadow-sm sm:p-4">
               <BoardMeetingVideoGrid
                 token={videoCreds.token}
                 serverUrl={videoCreds.url}
@@ -176,12 +176,14 @@ export function BoardMeetingRoom({
               />
             </div>
           ) : (
-            <BoardMeetingPrejoin
-              defaultDisplayName={defaultDisplayName}
-              joining={joining}
-              error={videoError}
-              onJoin={(opts) => void connectVideo(opts)}
-            />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+              <BoardMeetingPrejoin
+                defaultDisplayName={defaultDisplayName}
+                joining={joining}
+                error={videoError}
+                onJoin={(opts) => void connectVideo(opts)}
+              />
+            </div>
           )
         ) : (
           <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950">
@@ -192,7 +194,7 @@ export function BoardMeetingRoom({
         )}
       </div>
 
-      <aside className="min-h-0 w-full min-w-0 shrink-0 overflow-y-auto overscroll-contain max-h-[30vh] lg:h-full lg:max-h-none">
+      <aside className="min-h-0 w-full min-w-0 shrink-0 overflow-y-auto overscroll-contain max-h-[min(136px,24dvh)] lg:h-full lg:max-h-none">
         <BoardMeetingAgenda
           meetingId={meeting.id}
           inviteToken={inviteToken}
