@@ -7,7 +7,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
 import { membershipStatusLabel } from "@/lib/membership/provision-applicant";
-import { ContributionStatusBadge } from "@/components/admin/contribution-status-badge";
+import { ContributionYearStatus } from "@/components/admin/contribution-status-badge";
+import {
+  contributionListSortKey,
+  matchesContributionYearFilter,
+  type ContributionYearFilterMode,
+} from "@/lib/club/contribution-year-filter";
 import type { ContributionStatus } from "@/lib/club/membership-contribution";
 import { MEMBERSHIP_NUMBER_PENDING_LABEL } from "@/lib/membership/numbers";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -112,6 +117,8 @@ export type AdminMemberRow = {
   membership_status: string | null;
   contribution_status: ContributionStatus | null;
   contribution_open_cents: number | null;
+  /** Letztes lückenlos bezahltes Kalenderjahr. Null = noch kein volles Jahr bezahlt. */
+  contribution_paid_through_year: number | null;
   email: string | null;
   no_app_access?: boolean;
   app_registration_status: AppRegistrationStatus;
@@ -200,11 +207,15 @@ export function AdminMembersWorkspace({
   applications,
   membersError,
   applicationsError,
+  contributionYears,
+  defaultContributionYear,
 }: {
   members: AdminMemberRow[];
   applications: AdminApplicationRow[];
   membersError: string | null;
   applicationsError: string | null;
+  contributionYears: number[];
+  defaultContributionYear: number;
 }) {
   const router = useRouter();
   const [navPending, startNav] = useTransition();
@@ -221,6 +232,8 @@ export function AdminMembersWorkspace({
   const [appSearch, setAppSearch] = useState("");
   const [memberPage, setMemberPage] = useState(0);
   const [appPage, setAppPage] = useState(0);
+  const [contributionYear, setContributionYear] = useState(defaultContributionYear);
+  const [contributionFilter, setContributionFilter] = useState<ContributionYearFilterMode>("all");
 
   function applicationStatusLabel(status: string) {
     switch (status) {
@@ -257,16 +270,26 @@ export function AdminMembersWorkspace({
   }
 
   const sortedMembers = useMemo(() => {
-    const rows = members.filter((r) =>
-      matchesQuery(memberSearch, [
-        r.first_name,
-        r.last_name,
-        r.email,
-        r.membership_number,
-        String(r.warning_count),
-        r.board_note,
-      ]),
-    );
+    const rows = members.filter((r) => {
+      if (
+        !matchesQuery(memberSearch, [
+          r.first_name,
+          r.last_name,
+          r.email,
+          r.membership_number,
+          String(r.warning_count),
+          r.board_note,
+        ])
+      ) {
+        return false;
+      }
+      return matchesContributionYearFilter({
+        mode: contributionFilter,
+        year: contributionYear,
+        membershipStatus: r.membership_status,
+        paidThroughYear: r.contribution_paid_through_year,
+      });
+    });
     const dir = memberSort.dir === "asc" ? 1 : -1;
     rows.sort((a, b) => {
       const pick = (r: AdminMemberRow) => {
@@ -286,7 +309,10 @@ export function AdminMembersWorkspace({
           case "membership_status":
             return r.membership_status ?? "";
           case "contribution_status":
-            return r.contribution_status ?? "";
+            return contributionListSortKey({
+              status: r.contribution_status,
+              paidThroughYear: r.contribution_paid_through_year,
+            });
           case "app_registration_status":
             return r.app_registration_status;
         }
@@ -294,7 +320,7 @@ export function AdminMembersWorkspace({
       return compareStr(pick(a), pick(b)) * dir;
     });
     return rows;
-  }, [members, memberSort, memberSearch]);
+  }, [members, memberSort, memberSearch, contributionFilter, contributionYear]);
 
   const sortedApps = useMemo(() => {
     const rows = applications.filter((r) =>
@@ -329,9 +355,10 @@ export function AdminMembersWorkspace({
 
   const memberPageCount = Math.max(1, Math.ceil(sortedMembers.length / PAGE_SIZE));
   const appPageCount = Math.max(1, Math.ceil(sortedApps.length / PAGE_SIZE));
+  const safeMemberPage = Math.min(memberPage, memberPageCount - 1);
   const pagedMembers = sortedMembers.slice(
-    memberPage * PAGE_SIZE,
-    memberPage * PAGE_SIZE + PAGE_SIZE,
+    safeMemberPage * PAGE_SIZE,
+    safeMemberPage * PAGE_SIZE + PAGE_SIZE,
   );
   const pagedApps = sortedApps.slice(appPage * PAGE_SIZE, appPage * PAGE_SIZE + PAGE_SIZE);
 
@@ -551,7 +578,13 @@ export function AdminMembersWorkspace({
 
       <Card>
         <CardHeader>
-          <CardTitle>Mitgliederliste ({sortedMembers.length})</CardTitle>
+          <CardTitle>
+            Mitgliederliste (
+            {contributionFilter === "all" && !memberSearch.trim()
+              ? members.length
+              : `${sortedMembers.length} von ${members.length}`}
+            )
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <p className="mb-3 text-xs text-slate-500">
@@ -564,7 +597,7 @@ export function AdminMembersWorkspace({
             <EmptyState />
           ) : (
             <>
-            <div className="mb-3">
+            <div className="mb-3 grid gap-2">
               <input
                 type="search"
                 value={memberSearch}
@@ -575,9 +608,52 @@ export function AdminMembersWorkspace({
                 placeholder="Suchen: Name, E-Mail, Mitgliedsnr. …"
                 className="h-10 w-full rounded-xl border px-3 text-sm"
               />
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1 text-xs font-semibold text-slate-600">
+                  Beitragsjahr
+                  <select
+                    value={String(contributionYear)}
+                    onChange={(e) => {
+                      setContributionYear(Number(e.target.value));
+                      setMemberPage(0);
+                    }}
+                    className="h-10 min-w-[5.5rem] rounded-xl border border-slate-200 bg-white px-2 text-sm font-medium text-fc-navy"
+                    aria-label="Beitragsjahr"
+                  >
+                    {contributionYears.map((year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="grid min-w-[12rem] flex-1 gap-1 text-xs font-semibold text-slate-600 sm:flex-none">
+                  Beitrag
+                  <select
+                    value={contributionFilter}
+                    onChange={(e) => {
+                      setContributionFilter(e.target.value as ContributionYearFilterMode);
+                      setMemberPage(0);
+                    }}
+                    className={cn(
+                      "h-10 rounded-xl border bg-white px-3 text-sm font-medium text-fc-navy",
+                      contributionFilter === "all" ? "border-slate-200" : "border-fc-navy",
+                    )}
+                    aria-label="Beitrag filtern"
+                  >
+                    <option value="all">Alle</option>
+                    <option value="covered">{contributionYear} bezahlt</option>
+                    <option value="not_covered">{contributionYear} noch nicht</option>
+                  </select>
+                </label>
+              </div>
+              <p className="text-xs text-slate-500">
+                „Alle“ zeigt jede Person. „Noch nicht“ zeigt nur aktive Mitglieder, bei denen das
+                gewählte Jahr noch nicht bezahlt ist.
+              </p>
             </div>
             {sortedMembers.length === 0 ? (
-              <div className="text-slate-600">Keine Treffer für die Suche.</div>
+              <div className="text-slate-600">Keine Treffer.</div>
             ) : (
             <>
             <div className="mb-3 flex items-center gap-2 lg:hidden">
@@ -658,9 +734,10 @@ export function AdminMembersWorkspace({
                         noAppAccess: m.no_app_access,
                       })}
                     </span>
-                    {m.contribution_status ? (
-                      <ContributionStatusBadge status={m.contribution_status} />
-                    ) : null}
+                    <ContributionYearStatus
+                      status={m.contribution_status}
+                      paidThroughYear={m.contribution_paid_through_year}
+                    />
                     <span className="text-slate-500">Beitritt {formatDE(m.joined_at)}</span>
                   </div>
                 </button>
@@ -670,7 +747,7 @@ export function AdminMembersWorkspace({
               <ListPager
                 id="members-pager-top"
                 className="mb-2 lg:hidden"
-                page={memberPage}
+                page={safeMemberPage}
                 pageCount={memberPageCount}
                 total={sortedMembers.length}
                 pageSize={PAGE_SIZE}
@@ -679,7 +756,7 @@ export function AdminMembersWorkspace({
               />
             ) : null}
             <div className="hidden overflow-x-auto rounded-xl border bg-white lg:block">
-              <table className="w-full min-w-[720px] text-left text-sm">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
                   <tr>
                     <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2 shadow-[4px_0_8px_-4px_rgba(0,0,0,0.08)]">
@@ -820,11 +897,10 @@ export function AdminMembersWorkspace({
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        {m.contribution_status ? (
-                          <ContributionStatusBadge status={m.contribution_status} compact />
-                        ) : (
-                          "—"
-                        )}
+                        <ContributionYearStatus
+                          status={m.contribution_status}
+                          paidThroughYear={m.contribution_paid_through_year}
+                        />
                       </td>
                     </tr>
                   ))}
@@ -835,7 +911,7 @@ export function AdminMembersWorkspace({
               <ListPager
                 id="members-pager-bottom"
                 className="mt-2 hidden lg:flex"
-                page={memberPage}
+                page={safeMemberPage}
                 pageCount={memberPageCount}
                 total={sortedMembers.length}
                 pageSize={PAGE_SIZE}

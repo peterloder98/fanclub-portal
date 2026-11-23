@@ -27,7 +27,7 @@ export type AdminHandbookChapter = {
   sections: AdminHandbookSection[];
 };
 
-export const ADMIN_HANDBOOK_UPDATED = "2026-11-18";
+export const ADMIN_HANDBOOK_UPDATED = "2026-11-23";
 
 export const ADMIN_HANDBOOK_INTRO =
   "Diese Hilfe erklärt Schritt für Schritt, was ihr als Vorstand in der Fanclub-App erledigen könnt. Oben findet ihr das Inhaltsverzeichnis nach Themen — tippt einen Punkt an, um dorthin zu springen.";
@@ -145,11 +145,19 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
         id: "beitraege",
         number: "2.2",
         title: "Mitgliedsbeiträge erinnern",
-        summary: "Offene Beträge und App-Zugang",
+        summary: "Überblick in der Liste, offene Beträge und App-Zugang",
         blocks: [
           {
             type: "p",
             text: "Der Beitrag gilt für ein Kalenderjahr (1. Januar bis 31. Dezember), auch bei Beitritt mitten im Jahr. Ab dem nächsten 1. Januar ist das neue Jahr wieder fällig.",
+          },
+          {
+            type: "p",
+            text: "Wer welches Jahr schon bezahlt hat, seht ihr in der Mitgliederliste, ohne jede Person einzeln zu öffnen: Admin → Mitglieder & Anträge, Karte „Mitgliederliste“, Spalte „Beitrag“. Dort steht zum Beispiel „bezahlt bis 2026“ oder „bezahlt bis 2027“. Ist das laufende Jahr noch nicht bezahlt, bleibt „Beitrag offen“ oder „Beitrag überfällig“ stehen. Darunter steht „bezahlt bis …“, wenn ein früheres Jahr schon vollständig bezahlt ist. Das kommende Jahr wird nicht bei allen auf „offen“ gesetzt. „bezahlt bis 2027“ erscheint nur, wenn die bestätigten Beiträge dieses Jahr schon abdecken — meist zwei Jahresbeiträge auf einmal (30 € bei Wohnsitz in Deutschland, 40 € außerhalb). Eine einfache Jahreszahlung lässt 2027 weg.",
+          },
+          {
+            type: "p",
+            text: "Direkt über der Liste, neben der Suche: Jahr wählen (das laufende und das kommende Jahr) und dann „Alle“, „… bezahlt“ oder „… noch nicht“. Voreingestellt ist „Alle“, die Liste blendet niemanden aus. Ab November steht das Jahr schon auf dem kommenden Jahr, die Auswahl bleibt aber auf „Alle“. „2027 bezahlt“ zeigt alle, deren Beitrag schon bis mindestens 2027 reicht. „2027 noch nicht“ zeigt nur aktive Mitglieder, bei denen 2027 noch nicht dabei ist — auch wenn 2026 schon bezahlt ist. Anträge und pausierte Mitgliedschaften fehlen bei „noch nicht“. Sortieren geht weiter über die Spalte „Beitrag“ (am Handy unter „Sortieren“). Den Zahlungseingang bestätigt ihr weiter nur unter Admin → Zahlungen.",
           },
           {
             type: "ol",
@@ -182,6 +190,11 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
           {
             type: "p",
             text: "Zahlt jemand länger nicht, könnt ihr den App-Zugang vorübergehend deaktivieren. Das Mitglied sieht einen Hinweis und kommt nicht weiter in die App, bis ihr wieder freischaltet.",
+          },
+          {
+            type: "link",
+            href: "/admin/members",
+            label: "Mitglieder & Anträge",
           },
           {
             type: "link",

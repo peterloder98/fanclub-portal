@@ -10,6 +10,10 @@ import {
 } from "@/components/admin/admin-members-workspace.client";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { batchMemberContributionStatus } from "@/lib/club/membership-contribution";
+import {
+  contributionListFilterYears,
+  defaultContributionFilterYear,
+} from "@/lib/club/contribution-year-filter";
 import { loadMemberBoardNotesMap } from "@/lib/members/board-notes";
 import {
   resolveAppRegistrationStatus,
@@ -180,6 +184,7 @@ export default async function AdminMembersPage({
             ...m,
             contribution_status: contrib?.status ?? null,
             contribution_open_cents: contrib?.openCents ?? null,
+            contribution_paid_through_year: contrib?.paidThroughYear ?? null,
             board_note: boardNotes.get(m.id) ?? null,
           };
         }),
@@ -274,6 +279,8 @@ export default async function AdminMembersPage({
           applications={applications}
           membersError={membersError}
           applicationsError={applicationsError}
+          contributionYears={contributionListFilterYears()}
+          defaultContributionYear={defaultContributionFilterYear()}
         />
         </div>
       </main>

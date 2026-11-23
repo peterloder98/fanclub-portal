@@ -32,6 +32,12 @@ export type MemberContributionInfo = {
 export type ContributionStatusBrief = {
   status: ContributionStatus;
   openCents: number;
+  /**
+   * Letztes Kalenderjahr, das lückenlos von vorn bezahlt ist.
+   * Null, wenn noch kein Jahr vollständig bezahlt ist.
+   * Ein späteres Jahr, das noch nicht fällig ist, zählt hier nicht als offen.
+   */
+  paidThroughYear: number | null;
 };
 
 type MembershipPaymentRow = { member_id: string; amount_cents: number; entry_date: string };
@@ -400,6 +406,37 @@ function statusRank(status: ContributionStatus): number {
   return 2;
 }
 
+/**
+ * „Bezahlt bis“: das letzte Jahr in Folge ab dem ersten Beitragsjahr, das vollständig bezahlt ist.
+ * Eine Lücke stoppt. Ein noch nicht angelegtes Folgejahr (z. B. 2027 ohne Vorauszahlung) zählt nicht.
+ */
+export function paidThroughYearFromContributions(
+  years: MemberContributionInfo[],
+): number | null {
+  const sorted = [...years].sort((a, b) => a.calendarYear - b.calendarYear);
+  let through: number | null = null;
+  for (const year of sorted) {
+    if (year.status !== "paid") break;
+    through = year.calendarYear;
+  }
+  return through;
+}
+
+/** Kurzfassung für die Mitgliederliste — dieselbe Jahreslogik wie die Personenkarte. */
+export function summarizeContributionYears(
+  years: MemberContributionInfo[],
+): ContributionStatusBrief {
+  const paidThroughYear = paidThroughYearFromContributions(years);
+  const primary = pickPrimaryContribution(years);
+  if (!primary || primary.status === "paid") {
+    return { status: "paid", openCents: 0, paidThroughYear };
+  }
+  const totalOpen = years
+    .filter((year) => year.status !== "paid")
+    .reduce((sum, year) => sum + year.openCents, 0);
+  return { status: primary.status, openCents: totalOpen, paidThroughYear };
+}
+
 /** Dringlichster offener Beitrag, sonst aktuelles Kalenderjahr. */
 export function pickPrimaryContribution(
   years: MemberContributionInfo[],
@@ -463,13 +500,7 @@ function computeContributionFromPayments(
 ): ContributionStatusBrief {
   const payments = paymentsByMember.get(userId) ?? [];
   const years = computeMemberContributionYears(profile, startDate, feeCents, payments, ref);
-  const primary = pickPrimaryContribution(years);
-  if (!primary) return { status: "paid", openCents: 0 };
-  if (primary.status === "paid") return { status: "paid", openCents: 0 };
-  const totalOpen = years
-    .filter((y) => y.status !== "paid")
-    .reduce((s, y) => s + y.openCents, 0);
-  return { status: primary.status, openCents: totalOpen };
+  return summarizeContributionYears(years);
 }
 
 export async function getMemberContributionYears(
