@@ -56,7 +56,7 @@ export default async function AdminMembersPage({
           admin
             .from("profiles")
             .select(
-              "id,membership_number,first_name,last_name,birthdate,email,warning_count,app_registration_status,last_app_active_at,app_registered_at,no_app_access,billing_email",
+              "id,membership_number,first_name,last_name,birthdate,email,warning_count,app_registration_status,last_app_active_at,app_registered_at,no_app_access,billing_email,email_outbound_paused",
             )
             .order("membership_number", { ascending: true, nullsFirst: false }),
         ]);
@@ -75,10 +75,11 @@ export default async function AdminMembersPage({
         app_registered_at?: string | null;
         no_app_access?: boolean | null;
         billing_email?: string | null;
+        email_outbound_paused?: boolean | null;
       };
       let profileRows: ProfileListRow[] = (profiles ?? []) as ProfileListRow[];
       if (pErr) {
-        if (/no_app_access|billing_email|does not exist/i.test(pErr.message) && !/app_registration_status|app_registered_at/i.test(pErr.message)) {
+        if (/no_app_access|billing_email|email_outbound_paused|does not exist/i.test(pErr.message) && !/app_registration_status|app_registered_at/i.test(pErr.message)) {
           const { data: withoutNoApp, error: noAppErr } = await admin
             .from("profiles")
             .select(
@@ -167,6 +168,7 @@ export default async function AdminMembersPage({
           membership_status: membershipByUser.get(p.id)?.status ?? null,
           email: adminVisibleEmail(p) ?? p.email ?? null,
           no_app_access: Boolean(p.no_app_access),
+          email_outbound_paused: Boolean(p.email_outbound_paused),
           app_registration_status,
         };
       });

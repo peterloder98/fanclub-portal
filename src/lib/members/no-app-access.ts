@@ -5,6 +5,7 @@ export type PaymentMailProfile = {
   email?: string | null;
   billing_email?: string | null;
   no_app_access?: boolean | null;
+  email_outbound_paused?: boolean | null;
 };
 
 export function generateNoAppAuthEmail(): string {
@@ -28,6 +29,7 @@ export function resolvePaymentEmail(profile: PaymentMailProfile): string | null 
 
 /** Gewinnspiele, Events, App-Erinnerungen, Setup — nicht an reines Zahlungskonto. */
 export function receivesCommunityEmails(profile: PaymentMailProfile): boolean {
+  if (profile.email_outbound_paused) return false;
   if (profile.no_app_access) return false;
   return isRealMemberEmail(profile.email);
 }
@@ -42,7 +44,7 @@ export function adminVisibleEmail(profile: PaymentMailProfile): string | null {
 }
 
 export const PAYMENT_PROFILE_COLUMNS =
-  "id,first_name,last_name,email,gender,membership_number,billing_email,no_app_access";
+  "id,first_name,last_name,email,gender,membership_number,billing_email,no_app_access,email_outbound_paused";
 
 export async function loadPaymentMailProfile(
   admin: SupabaseClient,
@@ -56,6 +58,7 @@ export async function loadPaymentMailProfile(
   membership_number: string | null;
   billing_email: string | null;
   no_app_access: boolean;
+  email_outbound_paused: boolean;
 } | null> {
   const full = await admin
     .from("profiles")
@@ -69,9 +72,10 @@ export async function loadPaymentMailProfile(
       ...row,
       no_app_access: Boolean(row.no_app_access),
       billing_email: row.billing_email ?? null,
+      email_outbound_paused: Boolean(row.email_outbound_paused),
     };
   }
-  if (!/billing_email|no_app_access|does not exist/i.test(full.error.message)) {
+  if (!/billing_email|no_app_access|email_outbound_paused|does not exist/i.test(full.error.message)) {
     throw new Error(full.error.message);
   }
   const fb = await admin
@@ -81,5 +85,5 @@ export async function loadPaymentMailProfile(
     .maybeSingle();
   if (fb.error) throw new Error(fb.error.message);
   if (!fb.data) return null;
-  return { ...fb.data, billing_email: null, no_app_access: false };
+  return { ...fb.data, billing_email: null, no_app_access: false, email_outbound_paused: false };
 }

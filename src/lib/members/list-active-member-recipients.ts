@@ -23,11 +23,11 @@ export async function listActiveMemberRecipients(): Promise<ActiveMemberRecipien
 
   const full = await admin
     .from("profiles")
-    .select("id,email,first_name,no_app_access")
+    .select("id,email,first_name,no_app_access,email_outbound_paused")
     .in("id", userIds);
   let profiles = full.data;
   if (full.error) {
-    if (!/no_app_access|does not exist/i.test(full.error.message)) {
+    if (!/no_app_access|email_outbound_paused|does not exist/i.test(full.error.message)) {
       throw new Error(full.error.message);
     }
     const fb = await admin.from("profiles").select("id,email,first_name").in("id", userIds);

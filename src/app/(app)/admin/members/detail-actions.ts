@@ -286,6 +286,8 @@ export async function sendMemberPaymentReminderEmail(input: {
     text,
     html,
     attachments,
+    recipientUserId: input.userId,
+    templateKey: EMAIL_TEMPLATE_KEYS.membershipPaymentReminder,
     // Vorstands-Zahlungsmails an Antragsteller/Mitglieder: auch wenn Env noch auf test steht
     bypassTestAllowlist: true,
   });
@@ -293,6 +295,11 @@ export async function sendMemberPaymentReminderEmail(input: {
   if (!result.ok) {
     if (result.skipped) {
       const reason = "reason" in result ? String(result.reason) : "";
+      if (reason === "member_email_outbound_paused") {
+        throw new Error(
+          "E-Mail-Versand für dieses Mitglied ist pausiert. Häkchen „E-Mail-Versand pausieren“ in den Stammdaten prüfen.",
+        );
+      }
       if (reason.includes("outbound_test_mode")) {
         throw new Error(
           "E-Mail blockiert: Empfänger nicht freigegeben. Bitte in Vercel EMAIL_OUTBOUND_MODE=live setzen (Go-Live ist vorbei).",
@@ -435,12 +442,21 @@ export async function sendMemberApplicationPaymentEmail(input: {
       text,
       html,
       attachments,
+      recipientUserId: input.userId,
+      templateKey: EMAIL_TEMPLATE_KEYS.membershipApplicationReceived,
       bypassTestAllowlist: true,
     });
 
     if (!result.ok) {
       if (result.skipped) {
         const reason = "reason" in result ? String(result.reason) : "";
+        if (reason === "member_email_outbound_paused") {
+          return {
+            ok: false,
+            error:
+              "E-Mail-Versand für dieses Mitglied ist pausiert. Häkchen „E-Mail-Versand pausieren“ in den Stammdaten prüfen.",
+          };
+        }
         if (reason.includes("outbound_test_mode")) {
           return {
             ok: false,

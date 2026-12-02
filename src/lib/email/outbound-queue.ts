@@ -4,6 +4,7 @@ import { renderQueuedBoardRundmail, type BoardRundmailRenderCache } from "@/lib/
 import { releaseBoardRundmailStorageIfDone } from "@/lib/email/board-rundmail-storage";
 import { EMAIL_TEMPLATE_KEYS, type EmailTemplateKey } from "@/lib/email/template-keys";
 import { renderEmailFromTemplate } from "@/lib/email/render-template";
+import { evaluateMemberEmailOutboundPause } from "@/lib/email/member-email-outbound-pause";
 import { sendEmailWithLog } from "@/lib/email/send-log";
 import { liveSessionIcsAttachment } from "@/lib/live/calendar-ics";
 import type { LiveSessionRow } from "@/lib/live/types";
@@ -47,7 +48,16 @@ export async function enqueueOutboundEmail(
     dedupeKey?: string | null;
     sendAfter?: Date;
   },
-): Promise<"queued" | "duplicate" | "error"> {
+): Promise<"queued" | "duplicate" | "error" | "paused"> {
+  const recipientUserId =
+    typeof input.context?.user_id === "string" ? input.context.user_id : undefined;
+  const pause = await evaluateMemberEmailOutboundPause({
+    to: input.to,
+    recipientUserId,
+    templateKey: input.templateKey,
+  });
+  if (pause.paused) return "paused";
+
   const payload = {
     to_address: input.to.trim(),
     template_key: input.templateKey,
@@ -88,10 +98,11 @@ function outboundRow(input: Parameters<typeof enqueueOutboundEmail>[1]) {
 export async function enqueueOutboundEmails(
   admin: SupabaseClient,
   items: Array<Parameters<typeof enqueueOutboundEmail>[1]>,
-): Promise<{ queued: number; duplicate: number; errors: number }> {
+): Promise<{ queued: number; duplicate: number; errors: number; paused: number }> {
   let queued = 0;
   let duplicate = 0;
   let errors = 0;
+  let paused = 0;
   const chunkSize = 100;
   for (let i = 0; i < items.length; i += chunkSize) {
     const chunk = items.slice(i, i + chunkSize);
@@ -105,6 +116,7 @@ export async function enqueueOutboundEmails(
         const r = await enqueueOutboundEmail(admin, item);
         if (r === "queued") queued += 1;
         else if (r === "duplicate") duplicate += 1;
+        else if (r === "paused") paused += 1;
         else errors += 1;
       }
       continue;
@@ -112,7 +124,7 @@ export async function enqueueOutboundEmails(
     console.error("[outbound-queue] enqueue failed:", error.message);
     errors += chunk.length;
   }
-  return { queued, duplicate, errors };
+  return { queued, duplicate, errors, paused };
 }
 
 export async function drainOutboundEmailQueue(
@@ -200,6 +212,27 @@ export async function drainOutboundEmailQueue(
           : undefined;
     }
 
+    const queueContext: Record<string, unknown> = { ...(row.context ?? {}), queue_id: row.id };
+    const recipientUserId =
+      typeof queueContext.user_id === "string" ? queueContext.user_id : undefined;
+    const prePause = await evaluateMemberEmailOutboundPause({
+      to: row.to_address,
+      recipientUserId,
+      templateKey,
+    });
+    if (prePause.paused) {
+      await admin
+        .from("email_outbound_queue")
+        .update({
+          status: "failed",
+          attempts: row.attempts + 1,
+          error_message: "E-Mail-Versand für dieses Mitglied pausiert.",
+        })
+        .eq("id", row.id);
+      await finishRundmail(row);
+      continue;
+    }
+
     const result = await sendEmailWithLog({
       to: row.to_address,
       subject,
@@ -207,7 +240,7 @@ export async function drainOutboundEmailQueue(
       html,
       attachments,
       templateKey,
-      context: { ...(row.context ?? {}), queue_id: row.id },
+      context: queueContext,
     });
 
     if (result.ok) {

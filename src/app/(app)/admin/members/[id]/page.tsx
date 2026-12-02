@@ -101,11 +101,11 @@ export default async function AdminMemberDetailPage({
     const full = await admin
       .from("profiles")
       .select(
-        "id,membership_number,first_name,last_name,email,username,role,phone,birthdate,gender,street,postal_code,city,country,warning_count,contribution_date,greeting_post_sent_at,no_app_access,billing_email",
+        "id,membership_number,first_name,last_name,email,username,role,phone,birthdate,gender,street,postal_code,city,country,warning_count,contribution_date,greeting_post_sent_at,no_app_access,billing_email,email_outbound_paused",
       )
       .eq("id", id)
       .maybeSingle();
-    if (full.error && /no_app_access|billing_email|does not exist/i.test(full.error.message) && !/greeting_post_sent_at/i.test(full.error.message)) {
+    if (full.error && /no_app_access|billing_email|email_outbound_paused|does not exist/i.test(full.error.message) && !/greeting_post_sent_at/i.test(full.error.message)) {
       const fallbackNoApp = await admin
         .from("profiles")
         .select(
@@ -263,6 +263,7 @@ export default async function AdminMemberDetailPage({
     board_note: await loadMemberBoardNote(admin, id).catch(() => ""),
     no_app_access: Boolean(profile.no_app_access),
     billing_email: (profile.billing_email as string | null | undefined) ?? null,
+    email_outbound_paused: Boolean(profile.email_outbound_paused),
   };
 
   return (

@@ -26,6 +26,7 @@ import {
   isNoAppPlaceholderEmail,
 } from "@/lib/members/no-app-access";
 import { applicationFeeCentsForCountry } from "@/lib/membership/application-fee";
+import { clearMemberEmailOutboundPauseCache } from "@/lib/email/member-email-outbound-pause";
 
 const schema = z.object({
   membership_number: z.string().optional().default(""),
@@ -40,6 +41,7 @@ const schema = z.object({
   email: z.string().optional().default(""),
   no_app_access: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
   billing_email: z.string().optional().default(""),
+  email_outbound_paused: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
   phone: z.string().optional().default(""),
   membership_start: z.string().optional().default(""),
   fee_eur: z.preprocess((v) => {
@@ -95,6 +97,7 @@ const updateSchema = z.object({
     ),
   no_app_access: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
   billing_email: z.string().optional().default(""),
+  email_outbound_paused: z.preprocess((v) => v === "on" || v === "true" || v === true, z.boolean()),
   phone: z.string().optional().default(""),
   membership_start: z.string().optional().default(""),
   membership_end: z.string().optional().default(""),
@@ -159,6 +162,7 @@ export async function createMember(
     const input = parsed.data;
     const admin = createSupabaseAdminClient();
     const noApp = Boolean(input.no_app_access);
+    const emailPaused = Boolean(input.email_outbound_paused);
     const billingEmail = input.billing_email.trim().toLowerCase() || null;
     const email = noApp ? generateNoAppAuthEmail() : input.email.trim().toLowerCase();
 
@@ -241,21 +245,23 @@ export async function createMember(
         phone: input.phone || null,
         no_app_access: noApp,
         billing_email: noApp ? billingEmail : null,
+        email_outbound_paused: emailPaused,
         app_registration_status: noApp ? "deleted" : "open",
         app_registration_deleted_at: noApp ? new Date().toISOString() : null,
       },
       { onConflict: "id" },
     );
     if (profileErr) {
-      if (/no_app_access|billing_email|does not exist/i.test(profileErr.message)) {
+      if (/no_app_access|billing_email|email_outbound_paused|does not exist/i.test(profileErr.message)) {
         return {
           ok: false,
           error:
-            "Datenbank-Spalte fehlt. Bitte supabase/153_no_app_access_billing_email.sql im SQL-Editor ausführen.",
+            "Datenbank-Spalte fehlt. Bitte die neuesten SQL-Skripte (u. a. 168_profiles_email_outbound_paused.sql) im SQL-Editor ausführen.",
         };
       }
       return { ok: false, error: profileErr.message };
     }
+    if (emailPaused) clearMemberEmailOutboundPauseCache();
     void syncProfileMapCoords(admin, userId).catch((e) => {
       console.error("[members] Karten-Koordinaten:", e);
     });
@@ -384,6 +390,7 @@ export async function updateMember(formData: FormData) {
   }
 
   const noApp = Boolean(input.no_app_access);
+  const emailPaused = Boolean(input.email_outbound_paused);
   const billingEmail = noApp ? input.billing_email.trim().toLowerCase() || null : null;
   const previousEmail = existingProfile?.email?.trim().toLowerCase() || null;
   let nextEmail = input.email.trim().toLowerCase() || null;
@@ -463,6 +470,7 @@ export async function updateMember(formData: FormData) {
       phone: input.phone || null,
       no_app_access: noApp,
       billing_email: billingEmail,
+      email_outbound_paused: emailPaused,
       ...(noApp
         ? {
             app_registration_status: "deleted",
@@ -472,8 +480,10 @@ export async function updateMember(formData: FormData) {
     })
     .eq("id", input.user_id);
   if (profileErr) {
-    if (/no_app_access|billing_email|does not exist/i.test(profileErr.message)) {
-      fail("Datenbank-Spalte fehlt. Bitte supabase/153_no_app_access_billing_email.sql ausführen.");
+    if (/no_app_access|billing_email|email_outbound_paused|does not exist/i.test(profileErr.message)) {
+      fail(
+        "Datenbank-Spalte fehlt. Bitte die neuesten SQL-Skripte (u. a. 168_profiles_email_outbound_paused.sql) ausführen.",
+      );
     }
     if (/membership_number|duplicate|unique/i.test(profileErr.message)) {
       fail(
@@ -482,6 +492,7 @@ export async function updateMember(formData: FormData) {
     }
     fail(profileErr.message);
   }
+  clearMemberEmailOutboundPauseCache();
   await syncProfileMapCoords(admin, input.user_id);
 
   // Update membership: update latest row (best-effort)

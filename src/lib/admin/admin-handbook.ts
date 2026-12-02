@@ -27,7 +27,7 @@ export type AdminHandbookChapter = {
   sections: AdminHandbookSection[];
 };
 
-export const ADMIN_HANDBOOK_UPDATED = "2026-11-23";
+export const ADMIN_HANDBOOK_UPDATED = "2026-12-02";
 
 export const ADMIN_HANDBOOK_INTRO =
   "Diese Hilfe erklärt Schritt für Schritt, was ihr als Vorstand in der Fanclub-App erledigen könnt. Oben findet ihr das Inhaltsverzeichnis nach Themen — tippt einen Punkt an, um dorthin zu springen.";
@@ -309,8 +309,37 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
         ],
       },
       {
-        id: "empfehlungen",
+        id: "email-versand-pausieren",
         number: "2.7",
+        title: "E-Mail-Versand für ein Mitglied pausieren",
+        summary: "Keine Club-Mails an eine kaputte Adresse",
+        blocks: [
+          {
+            type: "p",
+            text: "Wenn die E-Mail-Adresse eines Mitglieds nicht funktioniert (Bounce, Postfach voll o. Ä.), könnt ihr den automatischen Club-Versand für genau diese Person abschalten — ohne das Mitglied zu löschen.",
+          },
+          {
+            type: "ol",
+            items: [
+              "Admin → Mitglieder & Anträge → Mitglied öffnen → „Stammdaten bearbeiten“.",
+              "Häkchen bei „E-Mail-Versand pausieren“ setzen und speichern.",
+              "In der Liste und auf dem Datensatz erscheint der Hinweis „E-Mail-Versand pausiert“.",
+            ],
+          },
+          {
+            type: "note",
+            text: "Solange das Häkchen aktiv ist, gehen keine automatischen Club-Mails mehr raus: Rundmail, Erinnerungen (Treffen, Live, App), Gewinnspiele, Events, Beitrags- und Zahlungserinnerungen usw. Nicht betroffen: Passwort vergessen und die erste App-Einrichtung (damit das Mitglied später wieder reinkommt, wenn die Adresse stimmt). Technik: einmal „168_profiles_email_outbound_paused.sql“ im Supabase-Editor ausführen.",
+          },
+          {
+            type: "link",
+            href: "/admin/members",
+            label: "Mitglieder & Anträge",
+          },
+        ],
+      },
+      {
+        id: "empfehlungen",
+        number: "2.8",
         title: "Mitglieder werben",
         summary: "Einladungen und Anni-Stars",
         blocks: [
@@ -342,7 +371,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
       },
       {
         id: "mitglieder-karte",
-        number: "2.8",
+        number: "2.9",
         title: "Mitglieder-Karte (Datenschutz)",
         summary: "Nur Regionen, keine Wohnadressen",
         blocks: [
@@ -373,7 +402,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
       },
       {
         id: "ohne-app-zugang",
-        number: "2.9",
+        number: "2.10",
         title: "Mitgliedschaft ohne App-Zugang",
         summary: "Ohne eigene E-Mail, nur Beitrag",
         blocks: [
@@ -997,7 +1026,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
           },
           {
             type: "note",
-            text: "„Alle“ meint aktive Mitglieder mit eigener E-Mail. Nicht in der Liste: versteckte Konten, Mitglieder ohne E-Mail, Mitgliedschaften ohne eigenen App-Zugang sowie Anträge, vorübergehend deaktivierte und nicht mehr aktive Mitgliedschaften. Die Fanclub-Unterschrift wird automatisch unter den Text gesetzt. Links im Text bleiben in der Mail anklickbar.",
+            text: "„Alle“ meint aktive Mitglieder mit eigener E-Mail. Nicht in der Liste: versteckte Konten, Mitglieder ohne E-Mail, Mitgliedschaften ohne eigenen App-Zugang, Mitglieder mit pausiertem E-Mail-Versand (siehe Abschnitt 2.7) sowie Anträge, vorübergehend deaktivierte und nicht mehr aktive Mitgliedschaften. Die Fanclub-Unterschrift wird automatisch unter den Text gesetzt. Links im Text bleiben in der Mail anklickbar.",
           },
           {
             type: "link",

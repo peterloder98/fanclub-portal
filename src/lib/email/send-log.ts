@@ -69,7 +69,14 @@ export async function sendEmailWithLog(
     retryOf?: string;
   },
 ) {
-  const result = await sendEmailViaAccount(input);
+  const recipientUserId =
+    input.recipientUserId ??
+    (typeof input.context?.user_id === "string" ? input.context.user_id : undefined);
+  const result = await sendEmailViaAccount({
+    ...input,
+    recipientUserId,
+    templateKey: input.templateKey,
+  });
   if (result.ok) {
     await logEmailAttempt({
       status: "sent",

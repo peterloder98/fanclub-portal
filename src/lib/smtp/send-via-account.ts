@@ -1,4 +1,5 @@
 import { buildEmailFromPlainText } from "@/lib/email/email-layout";
+import { evaluateMemberEmailOutboundPause } from "@/lib/email/member-email-outbound-pause";
 import { evaluateOutboundEmail } from "@/lib/email/outbound-policy";
 import type { Attachment } from "nodemailer/lib/mailer";
 import { getDefaultSmtpAccountWithPassword, getSmtpAccountWithPassword } from "@/lib/smtp/accounts";
@@ -17,6 +18,10 @@ export type SendViaAccountInput = {
    * Massen-Mails an bestehende Mitglieder bleiben geschützt.
    */
   bypassTestAllowlist?: boolean;
+  /** Mitgliedsprofil — überschreibt Pause-Prüfung per Login-E-Mail. */
+  recipientUserId?: string;
+  templateKey?: string;
+  bypassMemberEmailPause?: boolean;
 };
 
 export async function sendEmailViaAccount(input: SendViaAccountInput) {
@@ -30,6 +35,21 @@ export async function sendEmailViaAccount(input: SendViaAccountInput) {
         reason: policy.reason,
       };
     }
+  }
+
+  const pause = await evaluateMemberEmailOutboundPause({
+    to: input.to,
+    recipientUserId: input.recipientUserId,
+    templateKey: input.templateKey,
+    bypassMemberEmailPause: input.bypassMemberEmailPause,
+  });
+  if (pause.paused) {
+    console.warn("[email] Versand pausiert (Mitglied):", input.subject);
+    return {
+      ok: false as const,
+      skipped: true as const,
+      reason: pause.reason,
+    };
   }
 
   const creds = input.accountId

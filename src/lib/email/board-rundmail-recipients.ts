@@ -17,6 +17,7 @@ type ProfileRow = {
   last_name: string | null;
   no_app_access?: boolean | null;
   is_hidden?: boolean | null;
+  email_outbound_paused?: boolean | null;
 };
 
 async function loadProfiles(userIds: string[]): Promise<ProfileRow[]> {
@@ -26,13 +27,13 @@ async function loadProfiles(userIds: string[]): Promise<ProfileRow[]> {
     const chunk = userIds.slice(i, i + 150);
     const full = await admin
       .from("profiles")
-      .select("id,email,first_name,last_name,no_app_access,is_hidden")
+      .select("id,email,first_name,last_name,no_app_access,is_hidden,email_outbound_paused")
       .in("id", chunk);
     if (!full.error) {
       rows.push(...((full.data ?? []) as ProfileRow[]));
       continue;
     }
-    if (!/no_app_access|is_hidden|does not exist/i.test(full.error.message)) {
+    if (!/no_app_access|is_hidden|email_outbound_paused|does not exist/i.test(full.error.message)) {
       throw new Error(full.error.message);
     }
     const fallback = await admin.from("profiles").select("id,email,first_name,last_name").in("id", chunk);

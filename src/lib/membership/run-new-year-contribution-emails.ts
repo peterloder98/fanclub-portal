@@ -249,6 +249,8 @@ export async function runNewYearContributionEmails(
         subject: rendered.subject,
         text: rendered.text,
         html: rendered.html,
+        recipientUserId: m.user_id,
+        templateKey: EMAIL_TEMPLATE_KEYS.membershipContributionNewYear,
         attachments: rendered.signatureAttachment
           ? [
               {

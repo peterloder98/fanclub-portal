@@ -112,6 +112,7 @@ export type MemberDetailData = {
   board_note: string;
   no_app_access?: boolean;
   billing_email?: string | null;
+  email_outbound_paused?: boolean;
 };
 
 function formatDE(date: string | null) {
@@ -763,6 +764,11 @@ export function MemberDetailPanel({
               {member.no_app_access ? (
                 <Badge variant="neutral" className="font-semibold">
                   Kein App-/WhatsApp-Zugang
+                </Badge>
+              ) : null}
+              {member.email_outbound_paused ? (
+                <Badge variant="neutral" className="font-semibold">
+                  E-Mail-Versand pausiert
                 </Badge>
               ) : null}
               {warningCount > 0 ? (

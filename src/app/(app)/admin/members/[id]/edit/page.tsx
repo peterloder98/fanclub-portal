@@ -9,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { AdminBackLink } from "@/components/admin/admin-back-link";
 import { MembershipNumberEditField } from "@/components/admin/membership-number-edit-field.client";
 import { MemberAppAccessFields } from "@/components/admin/member-app-access-fields.client";
+import { MemberEmailOutboundPauseField } from "@/components/admin/member-email-outbound-pause-field.client";
 import { MEMBER_COUNTRY_OPTIONS } from "@/lib/members/country";
 import { isBrowseOnlyProfileId } from "@/lib/members/hidden";
 import { AlertTriangle } from "lucide-react";
@@ -41,7 +42,7 @@ export default async function AdminMemberEditPage({
   const full = await admin
     .from("profiles")
     .select(
-      "id,membership_number,first_name,last_name,email,username,role,phone,birthdate,gender,street,postal_code,city,country,warning_count,no_app_access,billing_email",
+      "id,membership_number,first_name,last_name,email,username,role,phone,birthdate,gender,street,postal_code,city,country,warning_count,no_app_access,billing_email,email_outbound_paused",
     )
     .eq("id", id)
     .maybeSingle();
@@ -64,10 +65,11 @@ export default async function AdminMemberEditPage({
         warning_count?: number | null;
         no_app_access?: boolean | null;
         billing_email?: string | null;
+        email_outbound_paused?: boolean | null;
       }
     | null;
   const pErr = full.error;
-  if (pErr && /no_app_access|billing_email|does not exist/i.test(pErr.message)) {
+  if (pErr && /no_app_access|billing_email|email_outbound_paused|does not exist/i.test(pErr.message)) {
     const fb = await admin
       .from("profiles")
       .select(
@@ -153,6 +155,10 @@ export default async function AdminMemberEditPage({
                   noAppAccess={Boolean(profile.no_app_access)}
                   loginEmail={profile.email ?? ""}
                   billingEmail={profile.billing_email ?? ""}
+                />
+
+                <MemberEmailOutboundPauseField
+                  paused={Boolean(profile.email_outbound_paused)}
                 />
 
                 <label className="grid gap-1">
