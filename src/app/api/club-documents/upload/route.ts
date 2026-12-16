@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { looksLikePdfUpload, validateImageUpload, validateReceiptUpload } from "@/lib/security/upload-validation";
+import { requireClubDocumentsAdmin } from "../_auth";
 import {
   processMerchandiseImageForStorage,
   processReceiptForStorage,
@@ -29,26 +29,24 @@ async function ensureClubDocumentsAllowPdf(
 }
 
 export async function POST(request: Request) {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const auth = await requireClubDocumentsAdmin();
+  if (!auth.ok) return auth.response;
 
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (me?.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
-
-  const form = await request.formData();
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return NextResponse.json(
+      { error: "Beleg zu groß oder unvollständig. Bitte ein kleineres Foto oder PDF wählen." },
+      { status: 413 },
+    );
+  }
   const file = form.get("file");
   const kind = String(form.get("kind") ?? "receipt");
   const targetId = String(form.get("targetId") ?? "").trim();
 
   if (!(file instanceof Blob)) {
-    return NextResponse.json({ error: "missing_file" }, { status: 400 });
+    return NextResponse.json({ error: "Bitte eine Datei auswählen." }, { status: 400 });
   }
 
   const fileName = file instanceof File ? file.name : "";
@@ -88,7 +86,7 @@ export async function POST(request: Request) {
       cacheControl: "3600",
     });
     if (uploadErr) {
-      return NextResponse.json({ error: uploadErr.message }, { status: 500 });
+      return NextResponse.json({ error: storageUploadError(uploadErr.message) }, { status: 500 });
     }
     return NextResponse.json({ ok: true, path: objectPath });
   }
@@ -118,8 +116,21 @@ export async function POST(request: Request) {
     cacheControl: "3600",
   });
   if (uploadErr) {
-    return NextResponse.json({ error: uploadErr.message }, { status: 500 });
+    return NextResponse.json({ error: storageUploadError(uploadErr.message) }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true, path: objectPath });
+}
+
+function storageUploadError(raw: string): string {
+  if (/bucket|not found|does not exist/i.test(raw)) {
+    return "Beleg-Speicher ist nicht eingerichtet. Bitte Technik-Kontakt informieren.";
+  }
+  if (/mime|not allowed|invalid/i.test(raw)) {
+    return "Dateityp nicht erlaubt. Bitte JPEG, PNG, WebP oder PDF wählen.";
+  }
+  if (/too large|maximum|size/i.test(raw)) {
+    return "Beleg zu groß für den Speicher. Bitte ein kleineres Foto oder PDF wählen.";
+  }
+  return "Beleg konnte nicht gespeichert werden. Bitte erneut versuchen.";
 }

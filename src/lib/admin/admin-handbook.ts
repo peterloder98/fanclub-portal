@@ -27,7 +27,7 @@ export type AdminHandbookChapter = {
   sections: AdminHandbookSection[];
 };
 
-export const ADMIN_HANDBOOK_UPDATED = "2026-12-02";
+export const ADMIN_HANDBOOK_UPDATED = "2026-12-16";
 
 export const ADMIN_HANDBOOK_INTRO =
   "Diese Hilfe erklärt Schritt für Schritt, was ihr als Vorstand in der Fanclub-App erledigen könnt. Oben findet ihr das Inhaltsverzeichnis nach Themen — tippt einen Punkt an, um dorthin zu springen.";
@@ -183,7 +183,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
               "Alles vor diesem Datum bucht ihr nicht einzeln nach — der Anfangsbestand ersetzt die Historie.",
               "Die Zahlungsliste und der Kontostand zeigen nur bestätigte Einnahmen und Ausgaben. Offene Antrags-/Beitragszahlungen gehören unter Admin → Zahlungen — nicht in die Kasse, bis ihr den Eingang bestätigt.",
               "Weitere Einnahmen und Ausgaben (Events, Merch-Einkauf, Allgemeines) ab Startdatum normal erfassen. Mitgliedsbeiträge nie doppelt hier oder in der Historie nachbuchen.",
-              "Zu einer Buchung könnt ihr einen Beleg anhängen: Foto (JPEG/PNG) oder PDF. Fotos werden klein gespeichert, PDFs bleiben als Datei und öffnen sich in einem neuen Tab.",
+              "Zu einer Buchung könnt ihr einen Beleg anhängen: Foto (JPEG/PNG/WebP) oder PDF. Fotos vom Handy werden automatisch klein gespeichert, PDFs bleiben als Datei und öffnen sich in einem neuen Tab. Wenn der Upload fehlschlägt, ein kleineres Foto oder ein PDF bis 8 MB wählen und erneut versuchen — die Buchung nicht doppelt anlegen, solange noch kein Beleg hängt.",
               "Einen Buchungseintrag löschen: Papierkorb tippen — die App fragt zur Sicherheit nach („Diesen Buchungseintrag wirklich löschen?“). Erst nach Bestätigung verschwindet der Eintrag aus der Zahlungsliste. Versehentlich Gelöschtes bitte dem Technik-Kontakt melden; die Buchung bleibt intern nachvollziehbar.",
             ],
           },

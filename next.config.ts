@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
     serverActions: {
       bodySizeLimit: "4mb",
     },
+    // Proxy puffert Request-Bodies; Beleg-Fotos/PDFs sonst abgeschnitten.
+    proxyClientMaxBodySize: "12mb",
   },
   async redirects() {
     return [

@@ -3,7 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, FileImage, FileText, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { RECEIPT_ACCEPT } from "@/lib/images/specs";
+import { germanUploadErrorMessage } from "@/lib/http/browser-fetch-error";
+import { parseApiJsonResponse } from "@/lib/http/parse-api-json";
+import { optimizeClubDocumentImage } from "@/lib/images/optimize-client";
+import {
+  DOCUMENT_INPUT_MAX_BYTES,
+  RECEIPT_ACCEPT,
+  RECEIPT_PDF_MAX_BYTES,
+} from "@/lib/images/specs";
+import { looksLikePdfUpload } from "@/lib/security/upload-validation";
 
 function isPdfFile(file: File | null | undefined, previewUrl?: string | null): boolean {
   if (file) {
@@ -57,7 +65,7 @@ export function DocumentUploadField({
       if (blobUrl) URL.revokeObjectURL(blobUrl);
       setLocalPreview(null);
       setLocalFile(null);
-      setUploadError(e instanceof Error ? e.message : "Upload fehlgeschlagen");
+      setUploadError(germanUploadErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -169,13 +177,98 @@ export function DocumentUploadField({
   );
 }
 
+/** Unter dem Vercel-/Proxy-Limit, damit POST nicht als „Failed to fetch“ abbricht. */
+const DIRECT_POST_MAX_BYTES = 3.5 * 1024 * 1024;
+
+const TOO_LARGE_DE =
+  "Beleg zu groß — bitte ein kleineres Foto oder PDF wählen (Fotos max. 10 MB, PDF max. 8 MB).";
+
+async function fetchClubDocumentJson<T extends { error?: string; path?: string; ok?: boolean }>(
+  input: RequestInfo | URL,
+  init: RequestInit,
+): Promise<{ res: Response; json: T }> {
+  let res: Response;
+  try {
+    res = await fetch(input, { credentials: "same-origin", cache: "no-store", ...init });
+  } catch (e) {
+    throw new Error(germanUploadErrorMessage(e));
+  }
+  const json = await parseApiJsonResponse<T>(res, {
+    tooLargeMessage: TOO_LARGE_DE,
+    fallbackError: "Upload fehlgeschlagen. Bitte erneut versuchen.",
+  });
+  return { res, json };
+}
+
+async function uploadReceiptPdf(file: File, targetId?: string): Promise<string> {
+  if (file.size > RECEIPT_PDF_MAX_BYTES) {
+    throw new Error(`Beleg: PDF maximal ${Math.round(RECEIPT_PDF_MAX_BYTES / (1024 * 1024))} MB.`);
+  }
+  const { res: prepareRes, json: prepare } = await fetchClubDocumentJson<{
+    ok?: boolean;
+    signedUrl?: string;
+    path?: string;
+    error?: string;
+  }>("/api/club-documents/prepare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      kind: "receipt",
+      fileName: file.name,
+      fileSize: file.size,
+      contentType: file.type || "application/pdf",
+      targetId,
+    }),
+  });
+  if (!prepareRes.ok || !prepare.ok || !prepare.signedUrl || !prepare.path) {
+    throw new Error(prepare.error ?? "Beleg-Upload konnte nicht vorbereitet werden.");
+  }
+
+  let putRes: Response;
+  try {
+    putRes = await fetch(prepare.signedUrl, {
+      method: "PUT",
+      body: file,
+      headers: { "Content-Type": file.type || "application/pdf" },
+    });
+  } catch (e) {
+    throw new Error(germanUploadErrorMessage(e));
+  }
+  if (!putRes.ok) {
+    if (putRes.status === 413) throw new Error(TOO_LARGE_DE);
+    throw new Error("PDF konnte nicht gespeichert werden. Bitte erneut versuchen.");
+  }
+  return prepare.path;
+}
+
 export async function uploadClubDocument(file: File, kind: "receipt" | "merchandise", targetId?: string) {
+  const pdf = looksLikePdfUpload(file, file.name);
+  if (kind === "merchandise" && pdf) {
+    throw new Error("Produktfoto: nur JPEG, PNG oder WebP.");
+  }
+  if (pdf) {
+    return uploadReceiptPdf(file, targetId);
+  }
+
+  if (file.size > DOCUMENT_INPUT_MAX_BYTES) {
+    throw new Error(`Beleg: maximal ${Math.round(DOCUMENT_INPUT_MAX_BYTES / (1024 * 1024))} MB.`);
+  }
+
+  const optimized = await optimizeClubDocumentImage(file);
+  if (optimized.blob.size > DIRECT_POST_MAX_BYTES) {
+    throw new Error(TOO_LARGE_DE);
+  }
+  const uploadFile = new File([optimized.blob], "upload.webp", { type: optimized.contentType });
+
   const fd = new FormData();
-  fd.set("file", file);
+  fd.set("file", uploadFile);
   fd.set("kind", kind);
   if (targetId) fd.set("targetId", targetId);
-  const res = await fetch("/api/club-documents/upload", { method: "POST", body: fd });
-  const json = (await res.json()) as { path?: string; error?: string };
-  if (!res.ok) throw new Error(json.error ?? "Upload fehlgeschlagen");
-  return json.path as string;
+
+  const { res, json } = await fetchClubDocumentJson<{ path?: string; error?: string }>(
+    "/api/club-documents/upload",
+    { method: "POST", body: fd },
+  );
+  if (!res.ok || !json.path) throw new Error(json.error ?? "Upload fehlgeschlagen. Bitte erneut versuchen.");
+  return json.path;
 }
