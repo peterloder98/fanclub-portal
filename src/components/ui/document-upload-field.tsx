@@ -181,7 +181,7 @@ export function DocumentUploadField({
 const DIRECT_POST_MAX_BYTES = 3.5 * 1024 * 1024;
 
 const TOO_LARGE_DE =
-  "Beleg zu groß — bitte ein kleineres Foto oder PDF wählen (Fotos max. 10 MB, PDF max. 8 MB).";
+  "Beleg zu groß — bitte ein kleineres Foto oder PDF wählen (Fotos max. 10 MB, PDF max. 2 MB).";
 
 async function fetchClubDocumentJson<T extends { error?: string; path?: string; ok?: boolean }>(
   input: RequestInfo | URL,

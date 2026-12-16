@@ -183,7 +183,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
               "Alles vor diesem Datum bucht ihr nicht einzeln nach — der Anfangsbestand ersetzt die Historie.",
               "Die Zahlungsliste und der Kontostand zeigen nur bestätigte Einnahmen und Ausgaben. Offene Antrags-/Beitragszahlungen gehören unter Admin → Zahlungen — nicht in die Kasse, bis ihr den Eingang bestätigt.",
               "Weitere Einnahmen und Ausgaben (Events, Merch-Einkauf, Allgemeines) ab Startdatum normal erfassen. Mitgliedsbeiträge nie doppelt hier oder in der Historie nachbuchen.",
-              "Zu einer Buchung könnt ihr einen Beleg anhängen: Foto (JPEG/PNG/WebP) oder PDF. Fotos vom Handy werden automatisch klein gespeichert, PDFs bleiben als Datei und öffnen sich in einem neuen Tab. Wenn der Upload fehlschlägt, ein kleineres Foto oder ein PDF bis 8 MB wählen und erneut versuchen — die Buchung nicht doppelt anlegen, solange noch kein Beleg hängt.",
+              "Zu einer Buchung könnt ihr einen Beleg anhängen: Foto (JPEG/PNG/WebP) oder PDF. Fotos vom Handy werden automatisch klein gespeichert, PDFs bleiben als Datei und öffnen sich in einem neuen Tab. Wenn der Upload fehlschlägt, ein kleineres Foto oder ein PDF bis 2 MB wählen und erneut versuchen — die Buchung nicht doppelt anlegen, solange noch kein Beleg hängt.",
               "Einen Buchungseintrag löschen: Papierkorb tippen — die App fragt zur Sicherheit nach („Diesen Buchungseintrag wirklich löschen?“). Erst nach Bestätigung verschwindet der Eintrag aus der Zahlungsliste. Versehentlich Gelöschtes bitte dem Technik-Kontakt melden; die Buchung bleibt intern nachvollziehbar.",
             ],
           },
