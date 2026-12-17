@@ -854,6 +854,43 @@ export async function attachReceiptToLedgerEntry(entryId: string, storagePath: s
   return { ok: true };
 }
 
+/**
+ * Hebt den Vorgangsnummern-Zaehler (club_ledger_year_counters) auf den echten
+ * Maxstand des Buchungsjahres, falls er hinter vorhandenen entry_numbers her
+ * liegt (Desync). Verhindert Duplicate-Key-Kollisionen bei neuen Buchungen.
+ */
+async function resyncLedgerYearCounter(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  entryDate: string,
+) {
+  const year = Number(String(entryDate).slice(0, 4));
+  if (!Number.isFinite(year)) return;
+  const { data: rows } = await admin
+    .from("club_ledger_entries")
+    .select("entry_number")
+    .not("entry_number", "is", null)
+    .like("entry_number", `${year}-%`)
+    .limit(10000);
+  let maxSeq = 0;
+  for (const r of rows ?? []) {
+    const m = new RegExp(`^${year}-(\\d{4})$`).exec(String(r.entry_number ?? ""));
+    if (m) maxSeq = Math.max(maxSeq, parseInt(m[1], 10));
+  }
+  const { data: counter } = await admin
+    .from("club_ledger_year_counters")
+    .select("fiscal_year,last_seq")
+    .eq("fiscal_year", year)
+    .maybeSingle();
+  if (!counter) {
+    await admin.from("club_ledger_year_counters").insert({ fiscal_year: year, last_seq: maxSeq });
+  } else if ((counter.last_seq ?? 0) < maxSeq) {
+    await admin
+      .from("club_ledger_year_counters")
+      .update({ last_seq: maxSeq })
+      .eq("fiscal_year", year);
+  }
+}
+
 export async function addClubLedgerEntry(input: {
   entryType: LedgerEntryType;
   amountEur: number;
@@ -885,29 +922,55 @@ export async function addClubLedgerEntry(input: {
 
   const base = (process.env.APP_BASE_URL ?? "").replace(/\/$/, "");
 
-  const { data: row, error } = await admin
+  const ledgerPayload = {
+    entry_type: parsed.entryType,
+    amount_cents: amountCents,
+    description: parsed.description.trim(),
+    category: parsed.category,
+    member_id: parsed.memberId ?? null,
+    entry_date: parsed.entryDate,
+    created_by: user.id,
+    receipt_storage_path: input.receiptStoragePath ?? null,
+    include_in_accounting: includeInAccountingForCategory(parsed.category),
+    bookkeeping_status:
+      parsed.entryType === "income" && parsed.category === "membership"
+        ? ("paid" as const)
+        : undefined,
+  };
+
+  let { data: row, error } = await admin
     .from("club_ledger_entries")
-    .insert({
-      entry_type: parsed.entryType,
-      amount_cents: amountCents,
-      description: parsed.description.trim(),
-      category: parsed.category,
-      member_id: parsed.memberId ?? null,
-      entry_date: parsed.entryDate,
-      created_by: user.id,
-      receipt_storage_path: input.receiptStoragePath ?? null,
-      include_in_accounting: includeInAccountingForCategory(parsed.category),
-      bookkeeping_status:
-        parsed.entryType === "income" && parsed.category === "membership"
-          ? ("paid" as const)
-          : undefined,
-    })
+    .insert(ledgerPayload)
     .select("id,entry_number")
     .single();
+
+  // Vorgangsnummern-Desync: Zaehler liegt hinter vorhandenen Nummern -> Duplicate-Key.
+  // Einmal selbstheilend auf echten Maxstand heben und erneut versuchen.
+  if (
+    error &&
+    (error.code === "23505" || /duplicate key/i.test(error.message)) &&
+    /entry_number/i.test(error.message)
+  ) {
+    await resyncLedgerYearCounter(admin, parsed.entryDate);
+    ({ data: row, error } = await admin
+      .from("club_ledger_entries")
+      .insert(ledgerPayload)
+      .select("id,entry_number")
+      .single());
+  }
+
   if (error) {
-    if (/club_ledger_entries|does not exist/i.test(error.message)) {
+    if (
+      error.code === "42P01" ||
+      /relation "club_ledger_entries" does not exist/i.test(error.message)
+    ) {
       throw new Error(
         "Buchhaltungs-Tabelle fehlt. Bitte supabase/049_club_ledger.sql im SQL Editor ausführen.",
+      );
+    }
+    if (error.code === "23505" || /duplicate key/i.test(error.message)) {
+      throw new Error(
+        "Buchung konnte nicht gespeichert werden (Vorgangsnummern-Konflikt). Bitte erneut versuchen — besteht das Problem weiter, Technik-Kontakt informieren.",
       );
     }
     throw new Error(error.message);
