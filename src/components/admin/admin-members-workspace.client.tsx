@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ChevronLeft, ChevronRight, StickyNote } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, Download, StickyNote } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
@@ -14,6 +14,7 @@ import {
   type ContributionYearFilterMode,
 } from "@/lib/club/contribution-year-filter";
 import type { ContributionStatus } from "@/lib/club/membership-contribution";
+import { buildMembersCsv, membersCsvFilename } from "@/lib/club/members-export";
 import { MEMBERSHIP_NUMBER_PENDING_LABEL } from "@/lib/membership/numbers";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -380,6 +381,18 @@ export function AdminMembersWorkspace({
     });
   }
 
+  function exportMembersCsv() {
+    if (!sortedMembers.length) return;
+    const csv = buildMembersCsv(sortedMembers);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = membersCsvFilename({ filter: contributionFilter, year: contributionYear });
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   const appSortOptions: { key: AppSortKey; label: string }[] = [
     { key: "created_at", label: "Eingang" },
     { key: "last_name", label: "Nachname" },
@@ -647,10 +660,21 @@ export function AdminMembersWorkspace({
                     <option value="not_covered">{contributionYear} noch nicht</option>
                   </select>
                 </label>
+                <button
+                  type="button"
+                  onClick={exportMembersCsv}
+                  disabled={sortedMembers.length === 0}
+                  title={`CSV mit ${sortedMembers.length} Mitgliedern – Suche, Filter und Sortierung werden übernommen`}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-fc-navy transition hover:border-fc-blue hover:bg-fc-ice disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  CSV exportieren
+                </button>
               </div>
               <p className="text-xs text-slate-500">
                 „Alle“ zeigt jede Person. „Noch nicht“ zeigt nur aktive Mitglieder, bei denen das
-                gewählte Jahr noch nicht bezahlt ist.
+                gewählte Jahr noch nicht bezahlt ist. Der CSV-Export enthält genau die aktuell
+                gefilterte und sortierte Liste.
               </p>
             </div>
             {sortedMembers.length === 0 ? (
