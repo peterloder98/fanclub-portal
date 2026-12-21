@@ -564,7 +564,7 @@ export function MemberDetailPanel({
     setActionError(null);
     startTransition(async () => {
       try {
-        await addClubLedgerEntry({
+        const result = await addClubLedgerEntry({
           entryType: ledgerType,
           amountEur: amount,
           description: ledgerDesc.trim(),
@@ -573,13 +573,19 @@ export function MemberDetailPanel({
           entryDate: ledgerDate,
           receiptStoragePath: ledgerReceiptPath,
         });
+        if (!result.ok) {
+          setActionError(result.error);
+          return;
+        }
         setLedgerAmount("");
         setLedgerDesc("");
         setLedgerReceiptPath(null);
         setShowLedgerForm(false);
         router.refresh();
       } catch (e) {
-        setActionError(e instanceof Error ? e.message : "Eintrag fehlgeschlagen");
+        setActionError(
+          userFacingActionError(e, "Eintrag konnte nicht gespeichert werden. Bitte erneut versuchen."),
+        );
       }
     });
   }

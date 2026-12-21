@@ -25,7 +25,10 @@ import {
   resolveMemberPaymentReference,
 } from "@/lib/club/membership-contribution";
 import { clubBankEmailVars } from "@/lib/email/club-bank-vars";
-import { memberHasAutomaticMembershipPaymentBooking } from "@/lib/membership/membership-ledger-guard";
+import {
+  membershipBookingBlockReason,
+  membershipLedgerDuplicateHint,
+} from "@/lib/membership/membership-ledger-guard";
 
 export async function approveMembershipApplication(applicationId: string) {
   await requireAdmin();
@@ -288,19 +291,18 @@ export async function addMemberActivityNote(input: {
 
   if (input.eventType === "payment_received" && input.userId) {
     const admin = createSupabaseAdminClient();
-    const hasPaymentBooking = await memberHasAutomaticMembershipPaymentBooking(
-      admin,
-      input.userId,
-    );
-    if (hasPaymentBooking) {
+    const entryDate = input.paymentDate ?? new Date().toISOString().slice(0, 10);
+    const targetYear = Number(entryDate.slice(0, 4));
+    const blocked = Number.isFinite(targetYear)
+      ? await membershipBookingBlockReason(admin, input.userId, targetYear)
+      : null;
+    if (blocked) {
       await logMemberActivity({
         userId: input.userId,
         applicationId: input.applicationId,
         eventType: input.eventType,
         title: input.title.trim(),
-        details:
-          input.details?.trim() ||
-          "Hinweis: Beitrag wird über Admin → Zahlungen verbucht — keine zweite Buchung nötig.",
+        details: membershipLedgerDuplicateHint(blocked, targetYear),
         linkUrl: input.linkUrl?.trim() || null,
         linkLabel: input.linkLabel?.trim() || null,
         createdBy: user.id,
@@ -312,8 +314,7 @@ export async function addMemberActivityNote(input: {
 
     const { addClubLedgerEntry } = await import("@/app/(app)/admin/members/detail-actions");
     const amount = input.paymentAmountEur ?? 15;
-    const entryDate = input.paymentDate ?? new Date().toISOString().slice(0, 10);
-    await addClubLedgerEntry({
+    const result = await addClubLedgerEntry({
       entryType: "income",
       amountEur: amount,
       description: input.title.trim() || "Mitgliedsbeitrag",
@@ -321,6 +322,20 @@ export async function addMemberActivityNote(input: {
       memberId: input.userId,
       entryDate,
     });
+    if (!result.ok) {
+      await logMemberActivity({
+        userId: input.userId,
+        applicationId: input.applicationId,
+        eventType: input.eventType,
+        title: input.title.trim(),
+        details: result.error,
+        linkUrl: input.linkUrl?.trim() || null,
+        linkLabel: input.linkLabel?.trim() || null,
+        createdBy: user.id,
+      });
+      revalidatePath("/admin/members");
+      if (input.userId) revalidatePath(`/admin/members/${input.userId}`);
+    }
     return;
   }
 

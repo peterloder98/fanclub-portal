@@ -303,7 +303,7 @@ export function ClubAccountingPanel({
     setError(null);
     startTransition(async () => {
       try {
-        await addClubLedgerEntry({
+        const result = await addClubLedgerEntry({
           entryType: ledgerType,
           amountEur: amount,
           description: ledgerDesc.trim(),
@@ -312,6 +312,10 @@ export function ClubAccountingPanel({
           entryDate: ledgerDate,
           receiptStoragePath: receiptPath,
         });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
         setLedgerAmount("");
         setLedgerDesc("");
         setReceiptPath(null);
@@ -554,7 +558,7 @@ export function ClubAccountingPanel({
                       startTransition(async () => {
                         setError(null);
                         try {
-                          await addClubLedgerEntry({
+                          const result = await addClubLedgerEntry({
                             entryType: "income",
                             amountEur: c.chargeCents / 100,
                             description: `Fanclub-Treffen: ${c.meetingTitle}`,
@@ -563,6 +567,10 @@ export function ClubAccountingPanel({
                             entryDate: new Date().toISOString().slice(0, 10),
                             meetingId: c.meetingId,
                           });
+                          if (!result.ok) {
+                            setError(result.error);
+                            return;
+                          }
                           router.refresh();
                         } catch (e) {
                           setError(e instanceof Error ? e.message : "Fehler");

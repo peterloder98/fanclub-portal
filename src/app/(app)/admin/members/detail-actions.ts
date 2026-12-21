@@ -50,8 +50,8 @@ import { createUserNotification } from "@/lib/notifications/create";
 import { NOTIFICATION_KINDS } from "@/lib/notifications/kinds";
 import { buildLedgerCsv } from "@/lib/club/ledger-export";
 import {
-  memberHasAutomaticMembershipPaymentBooking,
-  MEMBERSHIP_LEDGER_DUPLICATE_HINT,
+  membershipBookingBlockReason,
+  membershipLedgerDuplicateHint,
 } from "@/lib/membership/membership-ledger-guard";
 
 export async function revokeMemberWarning(warningId: string) {
@@ -891,6 +891,8 @@ async function resyncLedgerYearCounter(
   }
 }
 
+export type AddClubLedgerEntryResult = { ok: true } | { ok: false; error: string };
+
 export async function addClubLedgerEntry(input: {
   entryType: LedgerEntryType;
   amountEur: number;
@@ -900,7 +902,7 @@ export async function addClubLedgerEntry(input: {
   entryDate: string;
   receiptStoragePath?: string | null;
   meetingId?: string | null;
-}) {
+}): Promise<AddClubLedgerEntryResult> {
   const { user } = await requireAdminAction();
   const parsed = ledgerSchema.parse(input);
   const admin = createSupabaseAdminClient();
@@ -911,12 +913,15 @@ export async function addClubLedgerEntry(input: {
     parsed.entryType === "income" &&
     parsed.memberId
   ) {
-    const hasPaymentBooking = await memberHasAutomaticMembershipPaymentBooking(
-      admin,
-      parsed.memberId,
-    );
-    if (hasPaymentBooking) {
-      throw new Error(MEMBERSHIP_LEDGER_DUPLICATE_HINT);
+    // Nur blockieren, wenn genau dieses Jahr schon über eine App-Zahlung
+    // abgedeckt ist oder eine offene Zahlung existiert — sonst wäre eine
+    // Freischaltung neuer Jahre (z. B. 2027) unmöglich.
+    const targetYear = Number(String(parsed.entryDate).slice(0, 4));
+    if (Number.isFinite(targetYear)) {
+      const blocked = await membershipBookingBlockReason(admin, parsed.memberId, targetYear);
+      if (blocked) {
+        return { ok: false as const, error: membershipLedgerDuplicateHint(blocked, targetYear) };
+      }
     }
   }
 
@@ -964,16 +969,24 @@ export async function addClubLedgerEntry(input: {
       error.code === "42P01" ||
       /relation "club_ledger_entries" does not exist/i.test(error.message)
     ) {
-      throw new Error(
-        "Buchhaltungs-Tabelle fehlt. Bitte supabase/049_club_ledger.sql im SQL Editor ausführen.",
-      );
+      return {
+        ok: false as const,
+        error:
+          "Buchhaltungs-Tabelle fehlt. Bitte supabase/049_club_ledger.sql im SQL Editor ausführen.",
+      };
     }
     if (error.code === "23505" || /duplicate key/i.test(error.message)) {
-      throw new Error(
-        "Buchung konnte nicht gespeichert werden (Vorgangsnummern-Konflikt). Bitte erneut versuchen — besteht das Problem weiter, Technik-Kontakt informieren.",
-      );
+      return {
+        ok: false as const,
+        error:
+          "Buchung konnte nicht gespeichert werden (Vorgangsnummern-Konflikt). Bitte erneut versuchen — besteht das Problem weiter, Technik-Kontakt informieren.",
+      };
     }
-    throw new Error(error.message);
+    console.error("[ledger] insert:", error);
+    return {
+      ok: false as const,
+      error: "Buchung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    };
   }
 
   const entryNumber = (row as { entry_number?: string | null } | null)?.entry_number ?? null;
