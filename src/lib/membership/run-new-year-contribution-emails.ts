@@ -42,6 +42,7 @@ export type NewYearContributionMailResult = {
   skippedNotMailDay: boolean;
   sent: number;
   skippedAlreadySent: number;
+  skippedPaid: number;
   skippedNoEmail: number;
   failed: number;
   errors: string[];
@@ -61,6 +62,7 @@ export async function runNewYearContributionEmails(
       skippedNotMailDay: true,
       sent: 0,
       skippedAlreadySent: 0,
+      skippedPaid: 0,
       skippedNoEmail: 0,
       failed: 0,
       errors: [],
@@ -80,6 +82,7 @@ export async function runNewYearContributionEmails(
       skippedNotMailDay: false,
       sent: 0,
       skippedAlreadySent: 0,
+      skippedPaid: 0,
       skippedNoEmail: 0,
       failed: 0,
       errors: [],
@@ -181,6 +184,7 @@ export async function runNewYearContributionEmails(
 
   let sent = 0;
   let skippedAlreadySent = 0;
+  let skippedPaid = 0;
   let skippedNoEmail = 0;
   let failed = 0;
   const errors: string[] = [];
@@ -215,6 +219,11 @@ export async function runNewYearContributionEmails(
     );
     const target = allYears.find((y) => y.calendarYear === targetYear);
     if (!target) continue;
+    // Nur offene Beiträge erinnern: Wer das Zieljahr schon bezahlt hat (auch per Vorauszahlung), bekommt keine Mail.
+    if (target.status === "paid") {
+      skippedPaid++;
+      continue;
+    }
 
     const priorOpen = allYears.filter((y) => y.calendarYear < targetYear && y.status !== "paid");
     const openBlock = buildOpenContributionsBlock(priorOpen);
@@ -292,6 +301,7 @@ export async function runNewYearContributionEmails(
     skippedNotMailDay: false,
     sent,
     skippedAlreadySent,
+    skippedPaid,
     skippedNoEmail,
     failed,
     errors,
