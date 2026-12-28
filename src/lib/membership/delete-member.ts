@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+  cancelPendingOutboundEmailsForAddress,
   collectPaymentIds,
   deletePaymentsForIds,
   deleteMembershipApplicationCompletely,
@@ -21,7 +22,7 @@ export async function deleteMemberCompletely(admin: SupabaseClient, userId: stri
 
   const { data: profile, error: pErr } = await admin
     .from("profiles")
-    .select("id,role,first_name,last_name,membership_number")
+    .select("id,role,first_name,last_name,membership_number,email")
     .eq("id", id)
     .maybeSingle();
   if (pErr) throw deError("Profil laden", pErr.message);
@@ -82,6 +83,7 @@ export async function deleteMemberCompletely(admin: SupabaseClient, userId: stri
   // Profil kann schon durch Antrags-Löschung weg sein
   const { data: stillThere } = await admin.from("profiles").select("id").eq("id", id).maybeSingle();
   if (stillThere) {
+    await cancelPendingOutboundEmailsForAddress(admin, profile.email);
     const { error: profErr } = await admin.from("profiles").delete().eq("id", id);
     if (profErr) throw deError("Profil", profErr.message);
   }

@@ -52,6 +52,40 @@ export async function preserveLedgerMemberName(
   }
 }
 
+/**
+ * Offene Mails in der Warteschlange (Rundmail, Live-Einladungen) an eine Adresse
+ * verwerfen — beim Löschen eines Mitglieds sollen keine wartenden Mails mehr rausgehen.
+ */
+export async function cancelPendingOutboundEmailsForAddress(
+  admin: SupabaseClient,
+  email?: string | null,
+) {
+  const needle = (email ?? "").trim().toLowerCase();
+  if (!needle) return;
+
+  const { data, error } = await admin
+    .from("email_outbound_queue")
+    .select("id,to_address")
+    .eq("status", "pending");
+  if (error) {
+    if (/email_outbound_queue|does not exist/i.test(error.message)) return;
+    console.warn("[delete-application] E-Mail-Warteschlange laden:", error.message);
+    return;
+  }
+  const ids = (data ?? [])
+    .filter((row) => String(row.to_address ?? "").trim().toLowerCase() === needle)
+    .map((row) => String(row.id));
+  if (!ids.length) return;
+
+  const { error: upErr } = await admin
+    .from("email_outbound_queue")
+    .update({ status: "cancelled" })
+    .in("id", ids);
+  if (upErr && !/does not exist/i.test(upErr.message)) {
+    console.warn("[delete-application] E-Mail-Warteschlange aktualisieren:", upErr.message);
+  }
+}
+
 export async function deletePaymentsForIds(admin: SupabaseClient, paymentIds: string[]) {
   if (!paymentIds.length) return;
 
@@ -221,7 +255,7 @@ export async function deleteMembershipApplicationCompletely(
 
     const { data: profile } = await admin
       .from("profiles")
-      .select("role,membership_number")
+      .select("role,membership_number,email")
       .eq("id", userId)
       .maybeSingle();
 
@@ -236,6 +270,7 @@ export async function deleteMembershipApplicationCompletely(
       await deletePaymentsForIds(admin, orphanIds);
 
       await preserveLedgerMemberName(admin, userId);
+      await cancelPendingOutboundEmailsForAddress(admin, profile?.email);
 
       const { error: memErr } = await admin.from("memberships").delete().eq("user_id", userId);
       if (memErr) throw deError("Mitgliedschaft", memErr.message);

@@ -462,6 +462,7 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
             type: "ul",
             items: [
               "Buchungen in der Buchhaltung bleiben als Fakten erhalten — Einnahmen und Kontostand ändern sich durch das Löschen nicht. Der Name der Person steht weiter in der Beschreibung der Buchung.",
+              "Die Person bekommt keine Club-Mails mehr: Künftige Erinnerungen und Rundmails gehen nur an aktive Mitglieder, und noch wartende Mails in der Warteschlange werden beim Löschen verworfen.",
               "Die Mitgliedsnummer wird danach nicht neu vergeben: Es bleibt eine Lücke, die nächste neue Aufnahme bekommt die nächste Nummer. Die Mitgliedsnummer ist kein Zähler für die Mitgliederzahl.",
               "Aktuelle Zahl der aktiven Mitglieder: Admin → App-Statistik, Kachel „Aktive Mitglieder“.",
               "Vorstands-Konten lassen sich nicht löschen. Hat das Mitglied Shop-Bestellungen, bricht das Löschen mit einem Hinweis ab — zuerst unter Zahlungen/Shop klären.",

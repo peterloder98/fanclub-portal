@@ -198,6 +198,39 @@ describe("deleteMemberCompletely", () => {
     });
   });
 
+  it("verwirft wartende Warteschlangen-Mails an das gelöschte Mitglied", async () => {
+    const { admin, db } = makeFakeAdmin({
+      profiles: [
+        {
+          id: "u-5",
+          role: "member",
+          first_name: "Lena",
+          last_name: "Test",
+          membership_number: "44",
+          email: "Lena@Test.de",
+        },
+      ],
+      memberships: [],
+      payments: [],
+      payment_audit_log: [],
+      membership_applications: [],
+      merchandise_orders: [],
+      member_activity_log: [],
+      club_ledger_entries: [],
+      email_outbound_queue: [
+        { id: "q-1", to_address: "lena@test.de", status: "pending" },
+        { id: "q-2", to_address: "andere@test.de", status: "pending" },
+        { id: "q-3", to_address: "lena@test.de", status: "sent" },
+      ],
+    });
+
+    await deleteMemberCompletely(admin, "u-5");
+
+    expect(db.email_outbound_queue.find((r) => r.id === "q-1")?.status).toBe("cancelled");
+    expect(db.email_outbound_queue.find((r) => r.id === "q-2")?.status).toBe("pending");
+    expect(db.email_outbound_queue.find((r) => r.id === "q-3")?.status).toBe("sent");
+  });
+
   it("bricht bei Shop-Bestellungen ab, ohne vorher Zahlungen zu löschen", async () => {
     const { admin, db, deletedUsers } = makeFakeAdmin({
       profiles: [
