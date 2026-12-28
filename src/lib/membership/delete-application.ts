@@ -6,7 +6,66 @@ function deError(prefix: string, message: string) {
   return new Error(`${prefix}: ${message}`);
 }
 
+/**
+ * Buchungseinträge in der Buchhaltung sind Fakten und bleiben beim Löschen
+ * eines Mitglieds/Profils erhalten. Die DB setzt dabei member_id auf NULL —
+ * damit die Buchung weiter zuordenbar bleibt, wird der Mitgliedsname vorher
+ * in die Beschreibung übernommen, falls er dort noch nicht steht.
+ */
+export async function preserveLedgerMemberName(
+  admin: SupabaseClient,
+  userId: string,
+  fullName?: string | null,
+) {
+  let name = (fullName ?? "").trim();
+  if (!name) {
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("first_name,last_name")
+      .eq("id", userId)
+      .maybeSingle();
+    name = `${profile?.first_name ?? ""} ${profile?.last_name ?? ""}`.trim();
+  }
+  if (!name) return;
+
+  const { data: rows, error } = await admin
+    .from("club_ledger_entries")
+    .select("id,description")
+    .eq("member_id", userId);
+  if (error) {
+    if (/club_ledger_entries|does not exist/i.test(error.message)) return;
+    throw deError("Buchhaltung laden", error.message);
+  }
+
+  const needle = name.toLowerCase();
+  for (const row of rows ?? []) {
+    const desc = String(row.description ?? "").trim();
+    if (desc.toLowerCase().includes(needle)) continue;
+    const next = desc ? `${desc} · ${name}` : name;
+    const { error: upErr } = await admin
+      .from("club_ledger_entries")
+      .update({ description: next })
+      .eq("id", row.id);
+    if (upErr && !/does not exist/i.test(upErr.message)) {
+      throw deError("Buchhaltung", upErr.message);
+    }
+  }
+}
+
 export async function deletePaymentsForIds(admin: SupabaseClient, paymentIds: string[]) {
+  if (!paymentIds.length) return;
+
+  const { data: paymentRows, error: paySelErr } = await admin
+    .from("payments")
+    .select("id,payment_status")
+    .in("id", paymentIds);
+  if (paySelErr && !/does not exist/i.test(paySelErr.message)) {
+    throw deError("Zahlungen laden", paySelErr.message);
+  }
+  const paymentStatusById = new Map(
+    (paymentRows ?? []).map((p) => [String(p.id), String(p.payment_status ?? "")]),
+  );
+
   for (const paymentId of paymentIds) {
     const { error: auditErr } = await admin
       .from("payment_audit_log")
@@ -16,19 +75,27 @@ export async function deletePaymentsForIds(admin: SupabaseClient, paymentIds: st
       throw deError("Zahlungs-Protokoll", auditErr.message);
     }
 
-    // Buchungen hart löschen; Fallback: Verknüpfung lösen (FK ON DELETE SET NULL)
-    const { error: ledErr } = await admin
-      .from("club_ledger_entries")
-      .delete()
-      .eq("payment_id", paymentId);
-    if (ledErr && !/does not exist/i.test(ledErr.message)) {
-      const { error: unlinkErr } = await admin
+    // Gebuchte Buchungseinträge sind Fakten und bleiben erhalten — nur die
+    // Verknüpfung zur gelöschten Zahlung wird gelöst (FK ON DELETE SET NULL).
+    // Alte offene Vor-Buchungen (nur bei unbezahlten Zahlungen) dürfen weg.
+    const status = paymentStatusById.get(paymentId);
+    if (status && status !== "paid") {
+      const { error: openErr } = await admin
         .from("club_ledger_entries")
-        .update({ payment_id: null })
-        .eq("payment_id", paymentId);
-      if (unlinkErr && !/does not exist/i.test(unlinkErr.message)) {
-        throw deError("Buchhaltung", ledErr.message);
+        .delete()
+        .eq("payment_id", paymentId)
+        .eq("bookkeeping_status", "open");
+      if (openErr && !/does not exist/i.test(openErr.message)) {
+        throw deError("Buchhaltung", openErr.message);
       }
+    }
+
+    const { error: unlinkErr } = await admin
+      .from("club_ledger_entries")
+      .update({ payment_id: null })
+      .eq("payment_id", paymentId);
+    if (unlinkErr && !/does not exist/i.test(unlinkErr.message)) {
+      throw deError("Buchhaltung", unlinkErr.message);
     }
 
     const { error: payErr } = await admin.from("payments").delete().eq("id", paymentId);
@@ -167,6 +234,8 @@ export async function deleteMembershipApplicationCompletely(
       // Nochmal: Zahlungen ohne application_id / nachträglich entstanden
       const orphanIds = await collectPaymentIds(admin, { userId });
       await deletePaymentsForIds(admin, orphanIds);
+
+      await preserveLedgerMemberName(admin, userId);
 
       const { error: memErr } = await admin.from("memberships").delete().eq("user_id", userId);
       if (memErr) throw deError("Mitgliedschaft", memErr.message);

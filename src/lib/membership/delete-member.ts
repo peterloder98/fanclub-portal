@@ -3,6 +3,7 @@ import {
   collectPaymentIds,
   deletePaymentsForIds,
   deleteMembershipApplicationCompletely,
+  preserveLedgerMemberName,
 } from "@/lib/membership/delete-application";
 
 function deError(prefix: string, message: string) {
@@ -10,8 +11,9 @@ function deError(prefix: string, message: string) {
 }
 
 /**
- * Mitglied/Konto vollständig löschen — inkl. offener Zahlungen
+ * Mitglied/Konto vollständig löschen — inkl. Zahlungen
  * (payments.user_id → profiles ON DELETE RESTRICT).
+ * Buchungseinträge in der Buchhaltung bleiben als Fakten erhalten.
  */
 export async function deleteMemberCompletely(admin: SupabaseClient, userId: string) {
   const id = userId.trim();
@@ -28,6 +30,29 @@ export async function deleteMemberCompletely(admin: SupabaseClient, userId: stri
     throw new Error("Vorstands-Konten können hier nicht gelöscht werden.");
   }
 
+  // Shop-Bestellungen blockieren sonst (ON DELETE RESTRICT) — vorab prüfen,
+  // damit nicht schon Zahlungen/Anträge gelöscht sind, bevor der Abbruch kommt.
+  const { data: orders, error: ordErr } = await admin
+    .from("merchandise_orders")
+    .select("id")
+    .eq("user_id", id);
+  if (ordErr && !/does not exist|merchandise_orders/i.test(ordErr.message)) {
+    throw deError("Bestellungen laden", ordErr.message);
+  }
+  if ((orders ?? []).length > 0) {
+    throw new Error(
+      "Mitglied hat Shop-Bestellungen. Bitte diese zuerst unter Zahlungen/Shop klären, danach erneut löschen.",
+    );
+  }
+
+  // Buchungseinträge sind Fakten und bleiben erhalten — Namen vor dem
+  // Profil-Löschen in die Beschreibung sichern (member_id wird dann NULL).
+  await preserveLedgerMemberName(
+    admin,
+    id,
+    `${profile.first_name ?? ""} ${profile.last_name ?? ""}`.trim(),
+  );
+
   // Digitale Anträge dieses Kontos zuerst (inkl. Zahlungen/PDFs)
   const { data: apps, error: appsErr } = await admin
     .from("membership_applications")
@@ -43,20 +68,6 @@ export async function deleteMemberCompletely(admin: SupabaseClient, userId: stri
   // Offene/übrige Zahlungen (z. B. manuell angelegt ohne Antrag)
   const paymentIds = await collectPaymentIds(admin, { userId: id });
   await deletePaymentsForIds(admin, paymentIds);
-
-  // Shop-Bestellungen blockieren sonst (ON DELETE RESTRICT)
-  const { data: orders, error: ordErr } = await admin
-    .from("merchandise_orders")
-    .select("id")
-    .eq("user_id", id);
-  if (ordErr && !/does not exist|merchandise_orders/i.test(ordErr.message)) {
-    throw deError("Bestellungen laden", ordErr.message);
-  }
-  if ((orders ?? []).length > 0) {
-    throw new Error(
-      "Mitglied hat Shop-Bestellungen. Bitte diese zuerst unter Zahlungen/Shop klären, danach erneut löschen.",
-    );
-  }
 
   const { error: memErr } = await admin.from("memberships").delete().eq("user_id", id);
   if (memErr && !/does not exist/i.test(memErr.message)) {

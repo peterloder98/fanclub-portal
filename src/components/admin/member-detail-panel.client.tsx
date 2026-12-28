@@ -416,7 +416,12 @@ export function MemberDetailPanel({
   }, [warnings, member.warning_count]);
 
   function handleDelete() {
-    if (!window.confirm(`Mitglied „${fullName}" wirklich löschen?`)) return;
+    if (
+      !window.confirm(
+        `Mitglied „${fullName}" wirklich löschen? Buchungen in der Buchhaltung bleiben erhalten.`,
+      )
+    )
+      return;
     setActionError(null);
     startTransition(async () => {
       try {

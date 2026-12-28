@@ -27,7 +27,7 @@ export type AdminHandbookChapter = {
   sections: AdminHandbookSection[];
 };
 
-export const ADMIN_HANDBOOK_UPDATED = "2026-12-16";
+export const ADMIN_HANDBOOK_UPDATED = "2026-12-28";
 
 export const ADMIN_HANDBOOK_INTRO =
   "Diese Hilfe erklärt Schritt für Schritt, was ihr als Vorstand in der Fanclub-App erledigen könnt. Oben findet ihr das Inhaltsverzeichnis nach Themen — tippt einen Punkt an, um dorthin zu springen.";
@@ -432,6 +432,40 @@ export const ADMIN_HANDBOOK_CHAPTERS: AdminHandbookChapter[] = [
           {
             type: "note",
             text: "Ohne das Häkchen bleibt die Login-E-Mail eindeutig — eine Adresse kann nicht zwei App-Zugänge haben. Nur die Zahlungs-Mail darf geteilt werden.",
+          },
+          {
+            type: "link",
+            href: "/admin/members",
+            label: "Mitglieder & Anträge",
+          },
+        ],
+      },
+      {
+        id: "mitglieder-loeschen",
+        number: "2.11",
+        title: "Mitglieder löschen (z. B. nach Kündigung)",
+        summary: "Komplett entfernen — Buchungen bleiben erhalten",
+        blocks: [
+          {
+            type: "p",
+            text: "Gekündigte Mitglieder könnt ihr komplett löschen, statt sie nur auf „inaktiv“ zu stellen. Die Person verschwindet dann aus der Mitgliederliste, aus der App und aus allen Erinnerungen.",
+          },
+          {
+            type: "ol",
+            items: [
+              "Admin → Mitglieder & Anträge öffnen und die Person in der Liste antippen.",
+              "Oben rechts auf den Papierkorb „Mitglied löschen“ tippen und bestätigen.",
+              "Damit werden App-Zugang, Profil, Mitgliedschaft, Antrag samt PDFs und Zahlungen entfernt.",
+            ],
+          },
+          {
+            type: "ul",
+            items: [
+              "Buchungen in der Buchhaltung bleiben als Fakten erhalten — Einnahmen und Kontostand ändern sich durch das Löschen nicht. Der Name der Person steht weiter in der Beschreibung der Buchung.",
+              "Die Mitgliedsnummer wird danach nicht neu vergeben: Es bleibt eine Lücke, die nächste neue Aufnahme bekommt die nächste Nummer. Die Mitgliedsnummer ist kein Zähler für die Mitgliederzahl.",
+              "Aktuelle Zahl der aktiven Mitglieder: Admin → App-Statistik, Kachel „Aktive Mitglieder“.",
+              "Vorstands-Konten lassen sich nicht löschen. Hat das Mitglied Shop-Bestellungen, bricht das Löschen mit einem Hinweis ab — zuerst unter Zahlungen/Shop klären.",
+            ],
           },
           {
             type: "link",
