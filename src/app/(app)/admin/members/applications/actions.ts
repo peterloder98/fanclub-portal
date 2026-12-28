@@ -28,6 +28,7 @@ import { clubBankEmailVars } from "@/lib/email/club-bank-vars";
 import {
   membershipBookingBlockReason,
   membershipLedgerDuplicateHint,
+  resolveContributionTargetYear,
 } from "@/lib/membership/membership-ledger-guard";
 
 export async function approveMembershipApplication(applicationId: string) {
@@ -292,11 +293,15 @@ export async function addMemberActivityNote(input: {
   if (input.eventType === "payment_received" && input.userId) {
     const admin = createSupabaseAdminClient();
     const entryDate = input.paymentDate ?? new Date().toISOString().slice(0, 10);
-    const targetYear = Number(entryDate.slice(0, 4));
-    const blocked = Number.isFinite(targetYear)
-      ? await membershipBookingBlockReason(admin, input.userId, targetYear)
-      : null;
-    if (blocked) {
+    const targetYear = resolveContributionTargetYear({
+      description: input.title,
+      entryDate,
+    });
+    const blocked =
+      targetYear != null
+        ? await membershipBookingBlockReason(admin, input.userId, targetYear)
+        : null;
+    if (blocked && targetYear != null) {
       await logMemberActivity({
         userId: input.userId,
         applicationId: input.applicationId,

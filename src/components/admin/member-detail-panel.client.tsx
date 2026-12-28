@@ -1317,9 +1317,15 @@ export function MemberDetailPanel({
                     <input
                       value={ledgerDesc}
                       onChange={(e) => setLedgerDesc(e.target.value)}
-                      placeholder="Beschreibung, z. B. Beitrag 2026"
+                      placeholder="Beschreibung, z. B. Beitrag 2027"
                       className="h-9 rounded-lg border px-2 text-xs sm:col-span-2"
                     />
+                    {ledgerType === "income" && ledgerCategory === "membership" ? (
+                      <p className="text-[11px] text-slate-500 sm:col-span-2">
+                        Beitragsjahr in die Beschreibung schreiben (z. B. „Beitrag 2027“) —
+                        danach richtet sich die Prüfung, ob für dieses Jahr schon gezahlt wurde.
+                      </p>
+                    ) : null}
                     <div className="sm:col-span-2">
                       <DocumentUploadField
                         label="Beleg (optional)"

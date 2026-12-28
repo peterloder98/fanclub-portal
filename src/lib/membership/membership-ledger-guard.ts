@@ -48,6 +48,23 @@ export function isContributionYearCoveredByPayments(input: {
 }
 
 /**
+ * Ermittelt das Beitragsjahr für die Duplikat-Prüfung einer Mitgliedsbeitrags-Buchung.
+ * Vorrang hat eine Jahreszahl in der Beschreibung (z. B. „Beitrag 2027“) — so lässt sich
+ * im Dezember das Folgejahr buchen, obwohl das Buchungsdatum noch im alten Jahr liegt.
+ * Ohne Jahresangabe gilt das Jahr des Buchungsdatums.
+ */
+export function resolveContributionTargetYear(input: {
+  description?: string | null;
+  entryDate?: string | null;
+}): number | null {
+  const desc = input.description ?? "";
+  const match = /(?:^|\D)((?:19|20)\d{2})(?!\d)/.exec(desc);
+  if (match) return Number(match[1]);
+  const year = Number(String(input.entryDate ?? "").slice(0, 4));
+  return Number.isFinite(year) && year > 0 ? year : null;
+}
+
+/**
  * Prüft vor einer manuellen Mitgliedsbeitrags-Buchung, ob das gewünschte Jahr
  * bereits automatisch über das Zahlungssystem abgedeckt ist.
  * Nur dann blockieren — eine neue manuelle Buchung für ein offenes Jahr ist erlaubt.

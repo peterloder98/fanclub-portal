@@ -52,6 +52,7 @@ import { buildLedgerCsv } from "@/lib/club/ledger-export";
 import {
   membershipBookingBlockReason,
   membershipLedgerDuplicateHint,
+  resolveContributionTargetYear,
 } from "@/lib/membership/membership-ledger-guard";
 
 export async function revokeMemberWarning(warningId: string) {
@@ -916,8 +917,12 @@ export async function addClubLedgerEntry(input: {
     // Nur blockieren, wenn genau dieses Jahr schon über eine App-Zahlung
     // abgedeckt ist oder eine offene Zahlung existiert — sonst wäre eine
     // Freischaltung neuer Jahre (z. B. 2027) unmöglich.
-    const targetYear = Number(String(parsed.entryDate).slice(0, 4));
-    if (Number.isFinite(targetYear)) {
+    // Beitragsjahr aus der Beschreibung (z. B. „Beitrag 2027“), sonst Buchungsdatum.
+    const targetYear = resolveContributionTargetYear({
+      description: parsed.description,
+      entryDate: parsed.entryDate,
+    });
+    if (targetYear != null) {
       const blocked = await membershipBookingBlockReason(admin, parsed.memberId, targetYear);
       if (blocked) {
         return { ok: false as const, error: membershipLedgerDuplicateHint(blocked, targetYear) };
